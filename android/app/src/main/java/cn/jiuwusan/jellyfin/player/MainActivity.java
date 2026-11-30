@@ -1358,8 +1358,7 @@ public final class MainActivity extends Activity {
                         location.items.addAll(next.items);
                         location.loaded = true;
                         location.more = next.more;
-                        appendItems(!replace);
-                        if (replace) recycler.scrollToPosition(0);
+                        appendItems(!first && !replace);
                         loading = false;
                         refresh.setRefreshing(false);
                         notice.clear();

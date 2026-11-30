@@ -59,6 +59,8 @@ public final class LoadingTransitionCheck extends Instrumentation {
         if (failure.get() != null) throw new AssertionError(failure.get());
     }
     @Override public void onStart() {
+        if ("library-position-real".equals(collectionSuite)) { new LibraryPositionCheck(this).runReal(); return; }
+        if ("library-position".equals(collectionSuite)) { new LibraryPositionCheck(this).run(); return; }
         if ("cast".equals(collectionSuite)) { new CastCheck(this).run(); return; }
         if ("fixed-font-scale".equals(collectionSuite)) { new FontScaleCheck(this).run(); return; }
         if ("latest-poster".equals(collectionSuite)) { new LatestPosterCheck(this).run(); return; }

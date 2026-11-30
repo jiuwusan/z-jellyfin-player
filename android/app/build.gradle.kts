@@ -8,8 +8,8 @@ android {
         minSdk = 23
         targetSdk = 35
         testInstrumentationRunner = "cn.jiuwusan.jellyfin.player.LoadingTransitionCheck"
-        versionCode = 77
-        versionName = "0.6.63"
+        versionCode = 78
+        versionName = "0.6.64"
     }
 }
 

@@ -22,6 +22,7 @@ final class RecycledMediaGrid extends RecyclerView {
     private final LibraryUi.ItemAction open;
     private final View header;
     private final LinearLayout status, footer;
+    private boolean hasMedia;
 
     static final class Anchor {
         final String key;
@@ -66,7 +67,10 @@ final class RecycledMediaGrid extends RecyclerView {
     }
 
     void display(List<JellyfinApi.Item> items, boolean grouped, boolean preserve) {
-        Anchor anchor = preserve ? anchor() : null;
+        // An empty status/footer is a loading state, not a user's browsing position.
+        boolean retainPosition = preserve && hasMedia;
+        Anchor anchor = retainPosition ? anchor() : null;
+        hasMedia = !items.isEmpty();
         entries.clear();
         if (header != null) entries.add(new Entry("header", 1, header, null));
         if (items.isEmpty()) entries.add(new Entry("status", 2, status, null));
@@ -94,7 +98,8 @@ final class RecycledMediaGrid extends RecyclerView {
         }
         entries.add(new Entry("footer", 4, footer, null));
         cards.notifyDataSetChanged();
-        restore(anchor);
+        if (retainPosition) restore(anchor);
+        else layout.scrollToPositionWithOffset(0, 0);
     }
 
     private void addItem(JellyfinApi.Item item, int occurrence) {
