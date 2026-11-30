@@ -112,7 +112,7 @@
       }).join('')}</div>`;
       if(!ids.length) inner = '<div class="empty">暂无可播放的单集</div>';
     } else if(item.type === 'collection') inner = `<div class="subheading"><h2>系列影片</h2><small>按合集顺序</small></div><div class="poster-grid">${item.members.map((key,index) => posterCard(key,index+1)).join('')}</div>`;
-    return `<div class="detail-page"><div class="detail-hero">${art(item.art)}</div><div class="detail-summary"><span class="cover detail-poster">${art(item.art)}</span><div><h1>${escape(item.name)}</h1><p class="detail-meta">${item.year} · ${typeName(item.type)}${item.duration ? ` · ${Math.round(item.duration / 60)} 分钟` : collection ? ` · ${item.members.length} 部` : ''}</p><div class="detail-actions">${primary}${again}</div></div></div>${item.type === 'movie' && saved ? `<div class="detail-progress">${progress(id)}<p>已观看 ${time(saved)} / ${time(item.duration)}</p></div>` : ''}<div class="detail-body"><p class="synopsis">${item.description}</p>${inner}</div></div>`;
+    return `<div class="detail-page"><div class="detail-hero">${art(item.art)}</div><div class="detail-summary"><span class="cover detail-poster">${art(item.art)}</span><div><h1>${escape(item.name)}</h1><p class="detail-meta">${item.year} · ${typeName(item.type)}${item.duration ? ` · ${Math.round(item.duration / 60)} 分钟` : collection ? ` · ${item.members.length} 部` : ''}</p><div class="detail-actions">${primary}${again}</div></div></div>${item.type === 'movie' && saved ? `<div class="detail-progress">${progress(id)}<p>已观看 ${time(saved)} / ${time(item.duration)}</p></div>` : ''}<div class="detail-body"><p class="synopsis">${item.description}</p>${inner}${CastPreview.render(item.type)}</div></div>`;
   }
   function settings() {
     const playback = state.tab === 'playback';

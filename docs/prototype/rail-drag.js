@@ -12,7 +12,7 @@
     const left = rail.getBoundingClientRect().left;
     const current = rail.scrollLeft;
     const maximum = Math.max(0, rail.scrollWidth - rail.clientWidth);
-    const stops = [...rail.querySelectorAll(':scope > .card')].map(card =>
+    const stops = [...rail.querySelectorAll(':scope > .card, :scope > .cast-card')].map(card =>
       Math.max(0, Math.min(maximum, current + card.getBoundingClientRect().left - left - padding)));
     if (!stops.length) return;
     const closest = stops.reduce((best, next) =>

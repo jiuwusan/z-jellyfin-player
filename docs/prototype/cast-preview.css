@@ -1,0 +1,19 @@
+.cast-section { margin: 30px 0 6px; min-width: 0; }
+.cast-section h2 { margin: 0 0 16px; font-size: 18px; line-height: 1.4; font-weight: 600; color: #f2f3f5; text-align: left; }
+.cast-rail { display: flex; gap: 12px; margin: 0; padding: 0 0 8px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-behavior: auto; scroll-padding-inline: 0; scrollbar-width: none; cursor: grab; }
+.cast-rail::-webkit-scrollbar { display: none; }
+.cast-rail:focus-visible { outline: 2px solid #00a4dc; outline-offset: 4px; }
+.cast-rail.is-dragging { cursor: grabbing; scroll-snap-type: none; }
+.cast-card { flex: 0 0 88px; min-width: 0; text-align: center; scroll-snap-align: start; user-select: none; }
+.cast-portrait { display: block; width: 100%; aspect-ratio: 4 / 5; border-radius: 6px; background-color: #25282c; background-image: url('cast-portraits.png'); background-size: 300% 200%; background-position: var(--portrait-x) var(--portrait-y); overflow: hidden; }
+.cast-name { display: block; margin-top: 9px; font-size: 14px; font-weight: 550; color: #f2f3f5; line-height: 1.5; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cast-role { display: block; margin-top: 2px; font-size: 12px; color: #adb0b6; line-height: 1.5; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cast-missing { display: grid; place-items: center; background-image: none; }
+.cast-missing svg { width: 52%; height: 62%; stroke: #7b818b; stroke-width: 2; fill: none; }
+.cast-large { margin-top: 36px; }
+.cast-large h2 { font-size: 24px; margin-bottom: 20px; font-weight: 700; }
+.cast-large .cast-rail { gap: 16px; }
+.cast-large .cast-card { flex-basis: 112px; }
+.cast-large .cast-name { font-size: 20px; margin-top: 12px; }
+.cast-large .cast-role { font-size: 17px; color: #c2c2c2; margin-top: 4px; }
+@media (prefers-contrast: more) { .cast-role { color: #ddd; } }

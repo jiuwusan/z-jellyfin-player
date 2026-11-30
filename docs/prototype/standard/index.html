@@ -7,6 +7,7 @@
   <title>z-jellyfin · 标准版 UI 预览</title>
   <link rel="icon" href="../app-icon.png">
   <link rel="stylesheet" href="standard.css">
+  <link rel="stylesheet" href="../cast-preview.css">
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
@@ -41,6 +42,7 @@
         <a href="?screen=library" data-review="library">媒体库 <span>03</span></a>
         <a href="?screen=detail&item=detective" data-review="series">剧集详情 <span>04</span></a>
         <a href="?screen=detail&item=forest" data-review="movie">电影详情 <span>05</span></a>
+        <a href="?screen=detail&item=forest&section=cast">演职人员预览 <span>↗</span></a>
         <a href="?screen=collection" data-review="collection">电影系列 <span>06</span></a>
         <a href="?screen=settings" data-review="settings">订阅与播放设置 <span>07</span></a>
         <a href="?screen=player" data-review="player">全屏播放器 <span>08</span></a>
@@ -55,6 +57,7 @@
       <dialog id="sheet" aria-label="选项"></dialog>
     </section></div>
   </div>
+  <script src="../cast-preview.js"></script>
   <script src="standard.js"></script>
   <script src="../rail-drag.js"></script>
 </body>

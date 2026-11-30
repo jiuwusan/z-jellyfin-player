@@ -335,6 +335,15 @@ final class LibraryUi {
         return cover;
     }
 
+    void bindPersonPicture(ImageView image, CastMember person) {
+        if (artwork != null) artwork.unbind(image);
+        JellyfinApi client=connection;
+        if (artwork != null && client != null && person.hasPortrait()) {
+            artwork.bind(image,"person:" + person.id + ":" + person.imageTag + ":420",false,
+                    (width,height) -> client.personImage(person));
+        }
+    }
+
     private void bindPicture(ImageView image, JellyfinApi.Item item, boolean wide,
                              boolean preferSeriesBackdrop, boolean originalWidth) {
         if (artwork != null) artwork.unbind(image);

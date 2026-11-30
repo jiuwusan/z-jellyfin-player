@@ -175,7 +175,7 @@ function detail(){
  '<div class="detailRibbon"><div class="detailIdentity"><div class="cover detailPoster">'+art(i.art)+'</div>'+
  '<div class="detailHeading"><h1>'+esc(i.name)+'</h1><p class="meta">'+esc(meta)+(watched?watchedBadge:"")+'</p></div></div>'+buttons+
  (resume?'<div class="watchprogress">'+progress(id)+'</div><small>已观看 '+time(resume)+' / '+time(i.length)+'</small>':"")+
- '</div><div class="sheet"><p class="summary">'+esc(i.desc)+'</p>'+episodes+'</div></div>';
+ '</div><div class="sheet"><p class="summary">'+esc(i.desc)+'</p>'+episodes+CastPreview.render(i.type,true)+'</div></div>';
 }
 function settings(){
  const fields=(name,key,type="text")=>'<label class="field">'+name+'<input name="'+key+'" type="'+type+'" value="'+esc(saved[key])+'" required autocomplete="off"></label>';

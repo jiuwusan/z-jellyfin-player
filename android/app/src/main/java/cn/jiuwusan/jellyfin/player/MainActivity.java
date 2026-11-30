@@ -1531,6 +1531,8 @@ public final class MainActivity extends Activity {
             overview.setPadding(0, 0, 0, dp(16));
         }
         if (item.series) showSeasons(view, playbackArea, item, back, seasonId);
+        LinearLayout cast = CastSection.create(libraryUi,item);
+        if (cast != null) view.addView(cast,new LinearLayout.LayoutParams(-1,-2));
         return playbackArea;
     }
 

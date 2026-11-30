@@ -280,9 +280,19 @@ final class JellyfinApi {
 
     Bitmap primary(String id) throws IOException { return image(id, "Primary", 420); }
 
+    Bitmap personImage(CastMember person) throws IOException {
+        if (!person.hasPortrait()) return null;
+        return image(person.id, "Primary", 420, 0, 0, person.imageTag);
+    }
+
     private Bitmap image(String id, String type, int width, int displayWidth, int displayHeight) throws IOException {
+        return image(id, type, width, displayWidth, displayHeight, "");
+    }
+
+    private Bitmap image(String id, String type, int width, int displayWidth, int displayHeight, String tag) throws IOException {
         HttpUrl.Builder imageUrl = url("Items/" + id + "/Images/" + type).addQueryParameter("quality", "80");
         if (width > 0) imageUrl.addQueryParameter("maxWidth", Integer.toString(width));
+        if (!tag.isEmpty()) imageUrl.addQueryParameter("tag",tag);
         Request request = new Request.Builder().url(imageUrl.build())
                 .header("Authorization", authorization()).build();
         Call call = http.newCall(request);
@@ -652,6 +662,7 @@ final class JellyfinApi {
     }
 
     static final class Item {
+        final List<CastMember> people;
         final String id, title, seriesName, seriesId, seriesBackdropId, overview, type, collectionType;
         final String posterTag, backdropTag, seriesBackdropTag, seriesPosterTag;
         final boolean series, collection, folder, hasPoster, hasBackdrop;
@@ -665,6 +676,7 @@ final class JellyfinApi {
         int displayYear() { return seriesId.isEmpty() ? year : seriesYear; }
 
         Item(JSONObject entry) throws Exception {
+            people = CastMember.parse(entry.optJSONArray("People"));
             id = entry.getString("Id");
             type = entry.optString("Type");
             String name = entry.getString("Name");
