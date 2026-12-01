@@ -59,7 +59,7 @@ final class SubscriptionControllerCheck {
         test.getTargetContext().getSharedPreferences("connection", 0).getString("sealed", null);
     try {
       AtomicInteger mode = new AtomicInteger(), validated = new AtomicInteger();
-      AtomicInteger settled = new AtomicInteger();
+      AtomicInteger settled = new AtomicInteger(), fetched = new AtomicInteger();
       CountDownLatch revocationStarted = new CountDownLatch(1),
           releaseRevocation = new CountDownLatch(1);
       AtomicReference<SubscriptionController.Prepared> pending = new AtomicReference<>();
@@ -74,6 +74,7 @@ final class SubscriptionControllerCheck {
                       .message("fixture")
                       .body(ResponseBody.create("{}", MediaType.get("application/json")))
                       .build();
+                fetched.incrementAndGet();
                 int testMode = mode.get();
                 if (testMode == 7) {
                   revocationStarted.countDown();
@@ -255,14 +256,16 @@ final class SubscriptionControllerCheck {
       });
       pending.set(null);
       mode.set(0);
+      int beforeReplacement = fetched.get();
       ui(() ->
           controller.importLink(
               SubscriptionCheck.link().replace("hub.example.com", "other.example.com")));
       idle(controller);
       ui(() ->
           check(
-              pending.get() == null && controller.state().configuration.revision == 2,
-              "Different URL bypassed same-source downgrade protection"));
+              fetched.get() == beforeReplacement && pending.get() == null
+                  && controller.state().configuration.revision == 2,
+              "A saved subscription allowed a replacement request"));
       int beforeRecovery = validated.get();
       pending.set(null);
       mode.set(9);
@@ -318,6 +321,11 @@ final class SubscriptionControllerCheck {
       check(
           SubscriptionSettings.load(test.getTargetContext(), scope).blocked,
           "Revocation state not persisted");
+      int beforeBlockedReplacement = fetched.get();
+      ui(() -> controller.importLink(alternate));
+      idle(controller);
+      ui(() -> check(controller.blocked() && fetched.get() == beforeBlockedReplacement,
+          "A blocked subscription allowed a replacement request"));
       pending.set(null);
       mode.set(12);
       ui(() -> controller.sync(true));
@@ -345,6 +353,12 @@ final class SubscriptionControllerCheck {
       check(
           SubscriptionSettings.load(test.getTargetContext(), scope) == null,
           "Clear retained managed credentials");
+      pending.set(null);
+      mode.set(0);
+      ui(() -> controller.importLink(alternate));
+      idle(controller);
+      check(pending.get() != null && pending.get().state.link.equals(alternate),
+          "A new link was not accepted after clearing the saved subscription");
       controller.close();
       test.getTargetContext()
           .getSharedPreferences(scope, 0)
@@ -385,7 +399,7 @@ final class SubscriptionControllerCheck {
       out.putString(
           "result",
           "ALL_PASS: validated commit / 304 no reconnect / offline and invalid config fallback /"
-              + " quality-only update / obsolete candidate rejected / invalid replacement isolation"
+              + " quality-only update / obsolete candidate rejected / replacement requires clear"
               + " / persisted revocation and clear / rebuilt instance recovery at revision 1"
               + " / failed recovery preserves cache / same-instance downgrade protection");
       test.finish(Activity.RESULT_OK, out);

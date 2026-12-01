@@ -103,6 +103,11 @@ final class SubscriptionController {
   }
 
   void importLink(String raw) {
+    if (closed || busy) return;
+    if (state != null) {
+      listener.status("请先清除当前订阅，再添加新链接");
+      return;
+    }
     SubscriptionClient.Link link = SubscriptionClient.Link.parse(raw);
     retained = null;
     start(link, true);

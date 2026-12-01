@@ -1,8 +1,6 @@
 package cn.jiuwusan.jellyfin.player;
 
-import android.graphics.Typeface;
 import android.view.Gravity;
-import android.view.View;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -11,7 +9,7 @@ import android.widget.TextView;
 final class StandardSubscriptionPanel extends LinearLayout {
     final TextView status;
     StandardSubscriptionPanel(LibraryUi style, SubscriptionSettings active, ConnectionSettings managed,
-                              Runnable copy, Runnable sync, Runnable edit, Runnable clear) {
+                              Runnable copy, Runnable sync, Runnable clear) {
         super(style.context()); setOrientation(VERTICAL);
         caption(style,"当前订阅");
         status=style.label(active.blocked ? "订阅已停用" : "已同步 · v"+active.configuration.revision,14,LibraryUi.TEXT,false);
@@ -31,16 +29,14 @@ final class StandardSubscriptionPanel extends LinearLayout {
         LinearLayout actions=new LinearLayout(getContext());
         LinearLayout.LayoutParams actionBounds=new LinearLayout.LayoutParams(-1,-2); actionBounds.topMargin=style.dp(12);
         addView(actions,actionBounds);
-        action(style,actions,"立即同步",true,sync); action(style,actions,"更换订阅",false,edit);
+        action(style,actions,"立即同步",true,sync);
+        action(style,actions,"清除订阅",false,clear);
         caption(style,"连接信息");
         row(style,"连接方式",managed.hasProxy() ? "HTTP 代理" : "直连");
         if(managed.hasProxy()) row(style,"代理地址",managed.host+":"+managed.port);
         row(style,"Jellyfin 服务",managed.server.toString()); row(style,"账号",managed.user);
-        TextView note=style.label("连接与画质由订阅管理。更换或清除订阅需要确认密码。",12,LibraryUi.MUTED,false);
+        TextView note=style.label("连接与画质由订阅管理。清除订阅需要确认密码，清除后可添加新链接。",12,LibraryUi.MUTED,false);
         note.setPadding(0,style.dp(16),0,style.dp(10)); note.setLineSpacing(0,1.3f); addView(note);
-        TextView remove=style.label("清除订阅",12,LibraryUi.MUTED,false);
-        remove.setMinHeight(style.dp(44)); remove.setGravity(Gravity.CENTER_VERTICAL); addView(remove);
-        style.actionable(remove,clear);
     }
     private void caption(LibraryUi style,String text) {
         TextView caption=style.label(text,12,LibraryUi.MUTED,false);

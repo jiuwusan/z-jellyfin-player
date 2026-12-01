@@ -83,6 +83,7 @@ public final class LoadingTransitionCheck extends Instrumentation {
         if ("chinese-tracks".equals(collectionSuite)) { new ChineseTrackCheck(this).run(); return; }
         if ("subscription-recovery".equals(collectionSuite)) { new SubscriptionLifecycleCheck(this).runConnectionRecovery(); return; }
         if ("subscription-controller".equals(collectionSuite)) { new SubscriptionControllerCheck(this).run(); return; }
+        if ("subscription-settings".equals(collectionSuite)) { new SubscriptionSettingsCheck(this).run(); return; }
         if ("subscription-lifecycle".equals(collectionSuite)) { new SubscriptionLifecycleCheck(this).run(); return; }
         if ("subscription".equals(collectionSuite)) { new SubscriptionCheck(this).run(); return; }
         if ("artwork-loader".equals(collectionSuite)) { new ArtworkLoaderCheck(this).run(); return; }

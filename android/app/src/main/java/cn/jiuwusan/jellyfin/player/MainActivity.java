@@ -99,7 +99,7 @@ public final class MainActivity extends Activity {
     private SubscriptionController subscriptionController;
     private SubscriptionController.Prepared pendingSubscription;
     private Runnable connectionRecovery;
-    private TextView subscriptionStatus, managedQuality;
+    private TextView subscriptionStatus;
     private boolean closing;
     private String subscriptionMessage = "";
     private final Runnable subscriptionTick = new Runnable() {
@@ -387,6 +387,7 @@ public final class MainActivity extends Activity {
             }
             selected.setBackground(selectedMarker);
             if (selectedSettingsTab == SettingsTab.PLAYBACK && playbackSettings.getChildCount() == 0) {
+                subscriptionPlaybackQuality(playbackSettings);
                 if (api != null) subscriptionLanguages(playbackSettings);
                 else text(playbackSettings, "连接订阅后可设置音频和字幕语言偏好。");
             }
@@ -396,7 +397,7 @@ public final class MainActivity extends Activity {
         SubscriptionSettings active = subscriptionController == null ? null : subscriptionController.state();
         if(!libraryUi.largeUi() && active!=null) {
             StandardSubscriptionPanel standard=new StandardSubscriptionPanel(libraryUi,active,active.configuration.settings(settings),
-                    this::copySubscriptionLink,() -> subscriptionController.sync(true),this::editSubscription,
+                    this::copySubscriptionLink,() -> subscriptionController.sync(true),
                     () -> confirmSubscription(this::clearCurrentSubscription));
             view.addView(standard); subscriptionStatus=standard.status;
             String currentStatus=message.isEmpty() ? subscriptionMessage : message;
@@ -405,73 +406,37 @@ public final class MainActivity extends Activity {
             return;
         }
         section(view, "家庭影音订阅");
-        String displayedLink = active == null ? "" : SubscriptionClient.Link.parse(active.link).url + "#********";
-        EditText link = settingsField(view, "订阅链接", displayedLink, false);
-        link.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        link.setSelectAllOnFocus(true);
-        link.setHint("粘贴完整 HTTPS 订阅链接");
+        if (active != null) {
+            text(view, "订阅链接：" + SubscriptionClient.Link.parse(active.link).url + "#********");
+        }
         subscriptionStatus = text(view, message.isEmpty() ? subscriptionMessage.isEmpty()
-                ? active == null ? "首次填写链接后，自动获取代理、授权和画质。" : "已配置订阅 v" + active.configuration.revision
+                ? active == null ? "填写链接后，自动获取代理、授权和画质。" : "已配置订阅 v" + active.configuration.revision
                 : subscriptionMessage : message);
         subscriptionStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        if (active != null) {
+        if (active == null) {
+            EditText link = settingsField(view, "订阅链接", "", false);
+            link.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+            link.setSelectAllOnFocus(true);
+            link.setHint("粘贴完整 HTTPS 订阅链接");
+            actionButton(view, "保存并连接", true, () -> {
+                String proposed = value(link);
+                try { SubscriptionClient.Link.parse(proposed); }
+                catch (Exception error) { subscriptionStatus.setText("请填写完整有效的 HTTPS 订阅链接"); return; }
+                if (subscriptionController == null) { subscriptionStatus.setText("订阅存储不可用，请重开 App 后重试"); return; }
+                subscriptionController.importLink(proposed);
+            });
+        } else {
             text(view, "配置来源：" + SubscriptionClient.Link.parse(active.link).url.host());
             text(view, "上次同步：" + android.text.format.DateFormat.format("yyyy-MM-dd HH:mm", active.checkedAt));
             ConnectionSettings managed = active.configuration.settings(settings);
             text(view, managed.hasProxy() ? "代理地址：" + managed.host + ":" + managed.port : "连接方式：直连");
             text(view, "Jellyfin 服务地址：" + managed.server);
             text(view, "Jellyfin 账号：" + managed.user);
-            managedQuality = text(view, "画质由服务端管理："
-                    + PlaybackPolicy.RESOLUTION_LABELS[PlaybackPolicy.optionIndex(PlaybackPolicy.WIDTHS, managed.resolution, 1920)]
-                    + " / " + PlaybackPolicy.RATE_LABELS[PlaybackPolicy.optionIndex(PlaybackPolicy.RATES, managed.bitrate, 4_000_000)]);
-        }
-        actionButton(view, "保存并连接", true, () -> {
-            String entered = value(link);
-            String proposed = active != null && entered.equals(displayedLink) ? active.link : entered;
-            try { SubscriptionClient.Link.parse(proposed); }
-            catch (Exception error) { subscriptionStatus.setText("请填写完整有效的 HTTPS 订阅链接"); return; }
-            confirmSubscription(() -> {
-                if (subscriptionController == null) { subscriptionStatus.setText("订阅存储不可用，请重开 App 后重试"); return; }
-                pendingSubscription = null;
-                subscriptionController.importLink(proposed);
-            });
-        });
-        if (active != null) {
-            actionButton(view, "复制订阅链接", false, () -> {
-                SubscriptionSettings current = subscriptionController == null ? null : subscriptionController.state();
-                ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-                if (current == null || clipboard == null) {
-                    Toast.makeText(this, "暂无可复制的订阅链接", Toast.LENGTH_SHORT).show(); return;
-                }
-                try {
-                    ClipData clip = ClipData.newPlainText("订阅链接", current.link);
-                    if (Build.VERSION.SDK_INT >= 33) {
-                        PersistableBundle extras = new PersistableBundle();
-                        extras.putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true);
-                        clip.getDescription().setExtras(extras);
-                    }
-                    clipboard.setPrimaryClip(clip);
-                    Toast.makeText(this, "订阅链接已复制", Toast.LENGTH_SHORT).show();
-                } catch (Exception ignored) {
-                    Toast.makeText(this, "复制失败，请重试", Toast.LENGTH_SHORT).show();
-                }
-            });
+            actionButton(view, "复制订阅链接", false, this::copySubscriptionLink);
             actionButton(view, "立即同步", false, () -> subscriptionController.sync(true));
-            actionButton(view, "清除订阅", false, () -> confirmSubscription(() -> {
-                try {
-                    pendingSubscription = null;
-                    if (!getSharedPreferences("connection", 0).edit().clear().commit())
-                        throw new IllegalStateException("无法清除旧配置");
-                    subscriptionController.clear();
-                    stopPlayback(); api = null; settings = null;
-                    browseMemory.clear(); savedCatalog = null; localProgress.clear();
-                    libraryUi.useConnection(null);
-                    subscriptionMessage = "订阅已清除，请重新填写链接";
-                    settingsPage(subscriptionMessage);
-                } catch (Exception error) { subscriptionStatus.setText("清除失败，请重试"); }
-            }));
+            text(view, "清除订阅需要确认密码。清除后可添加新链接。");
+            actionButton(view, "清除订阅", false, () -> confirmSubscription(this::clearCurrentSubscription));
         }
-        text(view, "更换或清除订阅需要确认密码；普通同步不会修改音轨或字幕偏好。");
         selectTab.onClick(tabViews[selectedSettingsTab.ordinal()]);
     }
 
@@ -481,26 +446,18 @@ public final class MainActivity extends Activity {
         SubscriptionSettings current=subscriptionController==null ? null : subscriptionController.state();
         ClipboardManager clipboard=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
         if(current==null || clipboard==null) { Toast.makeText(this,"暂无可复制的订阅链接",Toast.LENGTH_SHORT).show(); return; }
-        ClipData clip=ClipData.newPlainText("订阅链接",current.link);
-        if(Build.VERSION.SDK_INT>=33) { PersistableBundle extras=new PersistableBundle(); extras.putBoolean(ClipDescription.EXTRA_IS_SENSITIVE,true); clip.getDescription().setExtras(extras); }
-        clipboard.setPrimaryClip(clip); Toast.makeText(this,"订阅链接已复制",Toast.LENGTH_SHORT).show();
-    }
-
-    private void editSubscription() {
-        LinearLayout body=column(); body.setPadding(dp(22),dp(8),dp(22),0);
-        EditText input=settingsField(body,"订阅链接","",false);
-        input.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
-        input.setHint("粘贴完整 HTTPS 订阅链接");
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("更换订阅").setView(body)
-                .setNegativeButton("取消",null).setPositiveButton("保存并连接",null).create();
-        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(button -> {
-            String proposed=value(input);
-            try { SubscriptionClient.Link.parse(proposed); }
-            catch(Exception error) { input.setError("请填写完整有效的 HTTPS 订阅链接"); return; }
-            dialog.dismiss();
-            confirmSubscription(() -> { pendingSubscription=null; subscriptionController.importLink(proposed); });
-        }));
-        dialog.show();
+        try {
+            ClipData clip = ClipData.newPlainText("订阅链接", current.link);
+            if (Build.VERSION.SDK_INT >= 33) {
+                PersistableBundle extras = new PersistableBundle();
+                extras.putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true);
+                clip.getDescription().setExtras(extras);
+            }
+            clipboard.setPrimaryClip(clip);
+            Toast.makeText(this, "订阅链接已复制", Toast.LENGTH_SHORT).show();
+        } catch (Exception error) {
+            Toast.makeText(this, "复制失败，请重试", Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void clearCurrentSubscription() {
@@ -509,6 +466,7 @@ public final class MainActivity extends Activity {
             if(!getSharedPreferences("connection",0).edit().clear().commit()) throw new IllegalStateException();
             subscriptionController.clear(); stopPlayback(); api=null; settings=null;
             browseMemory.clear(); savedCatalog=null; localProgress.clear(); libraryUi.useConnection(null);
+            selectedSettingsTab = SettingsTab.SUBSCRIPTION;
             subscriptionMessage="订阅已清除，请重新填写链接"; settingsPage(subscriptionMessage);
         } catch(Exception error) { subscriptionStatus.setText("清除失败，请重试"); }
     }
@@ -539,14 +497,17 @@ public final class MainActivity extends Activity {
         });
     }
 
+    private void subscriptionPlaybackQuality(LinearLayout view) {
+        SubscriptionSettings active = subscriptionController == null ? null : subscriptionController.state();
+        if (active == null) return;
+        settingsSection(view, "播放画质");
+        ConnectionSettings managed = active.configuration.settings(settings);
+        text(view, PlaybackPolicy.RESOLUTION_LABELS[PlaybackPolicy.optionIndex(PlaybackPolicy.WIDTHS, managed.resolution, 1920)]
+                + " / " + PlaybackPolicy.RATE_LABELS[PlaybackPolicy.optionIndex(PlaybackPolicy.RATES, managed.bitrate, 4_000_000)]);
+        text(view, "画质由订阅管理，码率为音视频合计上限。").setTextSize(size(18, 12));
+    }
+
     private void subscriptionLanguages(LinearLayout view) {
-        if(!libraryUi.largeUi() && subscriptionController!=null && subscriptionController.state()!=null) {
-            settingsSection(view,"播放画质");
-            ConnectionSettings managed=subscriptionController.state().configuration.settings(settings);
-            managedQuality=text(view,PlaybackPolicy.RESOLUTION_LABELS[PlaybackPolicy.optionIndex(PlaybackPolicy.WIDTHS,managed.resolution,1920)]
-                    +" / "+PlaybackPolicy.RATE_LABELS[PlaybackPolicy.optionIndex(PlaybackPolicy.RATES,managed.bitrate,4_000_000)]);
-            text(view,"画质由订阅管理，码率为音视频合计上限。").setTextSize(12);
-        }
         settingsSection(view, "播放偏好");
         JellyfinApi connection = api;
         int expected = page;
