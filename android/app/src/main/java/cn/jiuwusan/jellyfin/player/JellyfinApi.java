@@ -215,7 +215,7 @@ final class JellyfinApi {
                     : "boxsets".equals(parent.collectionType) ? "BoxSet" : "Movie,Series,Video";
             request.addQueryParameter("Recursive", "true")
                     .addQueryParameter("IncludeItemTypes", types)
-                    .addQueryParameter("Fields", "ItemCounts");
+                    .addQueryParameter("Fields", "Series".equals(types) ? "ItemCounts" : "ItemCounts,ChildCount");
         }
         JSONObject result = json("读取媒体库", request.build(), null);
         List<Item> items = entries(result.getJSONArray("Items"));

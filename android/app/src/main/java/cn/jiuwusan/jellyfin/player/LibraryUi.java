@@ -299,7 +299,11 @@ final class LibraryUi {
             bounds.setMargins(dp(size(12,3)),dp(size(12,3)),dp(size(12,3)),0);
             cover.addView(count,bounds);
         }
-        if(!homeCard){SeriesBadge badge=new SeriesBadge();cover.addView(badge,seriesBadgeBounds());badge.bind(item);}
+        if (!homeCard) {
+            PosterBadge badge = new PosterBadge();
+            cover.addView(badge, posterBadgeBounds());
+            badge.bind(item);
+        }
         if(homeCard && playback != null) addResumeIcon(cover, progress ? "继续观看 " + name : "播放 " + name, playback, !resumeStyle);
         scrollActionable(tile, action);
         return tile;
@@ -387,28 +391,40 @@ final class LibraryUi {
         count.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
         return count;
     }
-    private FrameLayout.LayoutParams seriesBadgeBounds(){
+    private FrameLayout.LayoutParams posterBadgeBounds(){
         int diameter=dp(size(30,20));
         FrameLayout.LayoutParams bounds=new FrameLayout.LayoutParams(diameter,diameter,Gravity.TOP|Gravity.END);
         bounds.setMargins(dp(size(5,3)),dp(size(5,3)),dp(size(5,3)),0);return bounds;
     }
-    private final class SeriesBadge extends FrameLayout {
+    private final class PosterBadge extends FrameLayout {
         final TextView count=numberLabel();
         final ImageView completed=new ImageView(context);
-        SeriesBadge(){
-            super(context);setTag("series-indicator");setBackground(rounded(ACCENT,100));setElevation(dp(2));
-            count.setTag("series-count");addView(count,new FrameLayout.LayoutParams(-1,-1));
+        PosterBadge(){
+            super(context);setTag("poster-indicator");setBackground(rounded(ACCENT,100));setElevation(dp(2));
+            count.setTag("poster-count");addView(count,new FrameLayout.LayoutParams(-1,-1));
             completed.setTag("series-completed");completed.setImageResource(R.drawable.ic_watched);
             int inset=dp(size(5,3));completed.setPadding(inset,inset,inset,inset);
             addView(completed,new FrameLayout.LayoutParams(-1,-1));clear();
         }
         void clear(){setVisibility(View.GONE);setContentDescription(null);count.setText("");count.setVisibility(View.GONE);completed.setVisibility(View.GONE);}
-        void bind(JellyfinApi.Item item){
-            clear();if(!item.series||item.unplayedItemCount<0)return;
-            if(item.unplayedItemCount>0){
-                count.setText(countText(item.unplayedItemCount));count.setVisibility(View.VISIBLE);setVisibility(View.VISIBLE);
-                setContentDescription("未看 "+item.unplayedItemCount+" 集");
-            }else if(item.played){completed.setVisibility(View.VISIBLE);setVisibility(View.VISIBLE);setContentDescription("已全部看完");}
+        void bind(JellyfinApi.Item item) {
+            clear();
+            if (item.collection && item.childCount >= 0) {
+                showCount(item.childCount, "合集包含 " + item.childCount + " 项");
+            } else if (item.series && item.unplayedItemCount > 0) {
+                showCount(item.unplayedItemCount, "未看 " + item.unplayedItemCount + " 集");
+            } else if (item.series && item.unplayedItemCount == 0 && item.played) {
+                completed.setVisibility(View.VISIBLE);
+                setVisibility(View.VISIBLE);
+                setContentDescription("已全部看完");
+            }
+        }
+
+        private void showCount(int value, String description) {
+            count.setText(countText(value));
+            count.setVisibility(View.VISIBLE);
+            setVisibility(View.VISIBLE);
+            setContentDescription(description);
         }
     }
     final class PosterCard {
@@ -416,7 +432,7 @@ final class LibraryUi {
         final ImageView image = new ImageView(context);
         final TextView title = label("", size(22,14), TEXT, true);
         final TextView info = label("", size(17,12), MUTED, false);
-        final SeriesBadge indicator=new SeriesBadge();
+        final PosterBadge indicator = new PosterBadge();
         PosterCard(int width) {
             FrameLayout cover = new FrameLayout(context);
             cover.setBackground(rounded(PANEL, RADIUS_CONTROL));
@@ -427,7 +443,7 @@ final class LibraryUi {
             image.setScaleType(ImageView.ScaleType.CENTER_CROP);
             image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             cover.addView(image, new FrameLayout.LayoutParams(-1, -1));
-            cover.addView(indicator,seriesBadgeBounds());
+            cover.addView(indicator,posterBadgeBounds());
             view.addView(cover, new LinearLayout.LayoutParams(-1, Math.max(1, width * 24 / 16)));
             title.setPadding(0, dp(7), 0, 0);
             title.setMaxLines(largeUi() ? 2 : 1); title.setEllipsize(TextUtils.TruncateAt.END);

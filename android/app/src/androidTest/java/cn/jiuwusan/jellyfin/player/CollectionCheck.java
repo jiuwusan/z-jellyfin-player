@@ -46,6 +46,7 @@ final class CollectionCheck {
             api.libraryItems(library, true, 0);
             HttpUrl query = proxy.take();
             check("BoxSet".equals(query.queryParameter("IncludeItemTypes")), "Collections library must query BoxSet");
+            check("ItemCounts,ChildCount".equals(query.queryParameter("Fields")), "Collection library did not request member counts");
             check("DateCreated,SortName".equals(query.queryParameter("SortBy")), "Collections catalog lost newest-first sort");
             JellyfinApi.Item box = new JellyfinApi.Item(new JSONObject().put("Id", "box").put("Name", "合集")
                     .put("Type", "BoxSet").put("IsFolder", false).put("ChildCount", 42));
