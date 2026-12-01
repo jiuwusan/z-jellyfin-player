@@ -7,12 +7,15 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.util.TypedValue;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 import androidx.media3.common.ForwardingPlayer;
 import androidx.media3.common.Player;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.ui.PlayerView;
+import androidx.media3.ui.SubtitleView;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -85,6 +88,29 @@ final class FullscreenControlsCheck {
         }
         check(view("play").getWidth() > view("previous").getWidth(), "Main play button is not visually dominant");
     }
+    private void assertCaptionSize() throws Exception {
+        SubtitleView captions = ((PlayerView) get(screen, "video")).getSubtitleView();
+        int left = captions.getLeft(), top = captions.getTop();
+        int right = captions.getRight(), bottom = captions.getBottom();
+        float pixelsPerSp = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 1,
+                captions.getResources().getDisplayMetrics());
+        int[] heights = {200, 300, 400, 600};
+        float[] expectedSizes = standard ? new float[]{18, 18, 21.32f, 22}
+                : new float[]{28, 28, 28, 31.98f};
+        try {
+            for (int i = 0; i < heights.length; i++) {
+                int height = Math.round(heights[i] * pixelsPerSp);
+                captions.layout(left, top, right, top + height);
+                call("liftCaptions");
+                float actual = (float) get(captions, "defaultTextSize") / pixelsPerSp;
+                check(Math.abs(actual - expectedSizes[i]) < 0.06f,
+                        "Caption size at " + heights[i] + "dp: expected " + expectedSizes[i] + "sp, got " + actual + "sp");
+            }
+        } finally {
+            captions.layout(left, top, right, bottom);
+            call("liftCaptions");
+        }
+    }
     void run() {
         Bundle result = new Bundle();
         try {
@@ -120,6 +146,7 @@ final class FullscreenControlsCheck {
             ui(() -> {
                 assertLayout();
                 assertTimeline();
+                assertCaptionSize();
                 call("liftCaptions");
                 check(((androidx.media3.ui.PlayerView)get(screen,"video")).getSubtitleView().getPaddingBottom()==0,
                         "Caption still reserves footer space instead of using the normal video bottom");
@@ -167,7 +194,7 @@ final class FullscreenControlsCheck {
                 ((android.view.ViewGroup)get(screen,"trackList")).getChildAt(1).performClick();
                 check(selected.get()==1,"Audio selection callback changed");
             });
-            result.putString("result","ALL_PASS: center five actions / vector icons / tap areas / seek / neighbors / collection+movie / five-second hide / pause / buffer / subtitle+audio menus");
+            result.putString("result","ALL_PASS: center five actions / vector icons / tap areas / seek / neighbors / collection+movie / five-second hide / pause / buffer / subtitle size / subtitle+audio menus");
             test.finish(Activity.RESULT_OK,result);
         } catch(Throwable e) {result.putString("failure",android.util.Log.getStackTraceString(e));test.finish(Activity.RESULT_CANCELED,result);}
         finally {if(activity!=null)ui(() -> {if(screen!=null)screen.setPlayer(null);if(delegate!=null)delegate.release();activity.finish();});}

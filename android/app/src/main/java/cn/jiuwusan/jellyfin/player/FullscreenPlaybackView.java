@@ -8,6 +8,7 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.LayerDrawable;
 import android.os.Build;
 import android.text.TextUtils;
+import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.view.DisplayCutout;
 import android.view.Gravity;
@@ -775,7 +776,14 @@ final class FullscreenPlaybackView extends FrameLayout {
         int fullHeight = captions.getHeight();
         // Keep captions at the video's normal bottom position; controls may temporarily cover them.
         if (captions.getPaddingBottom() != 0) captions.setPadding(0, 0, 0, 0);
-        captions.setFixedTextSize(TypedValue.COMPLEX_UNIT_PX, Math.max(fullHeight * SubtitleView.DEFAULT_TEXT_SIZE_FRACTION, android.util.TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 28, getResources().getDisplayMetrics())));
+        DisplayMetrics metrics = getResources().getDisplayMetrics();
+        float minSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, style.size(28, 18), metrics);
+        float textSize = Math.max(fullHeight * SubtitleView.DEFAULT_TEXT_SIZE_FRACTION, minSize);
+        if (!style.largeUi()) {
+            float maxSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 22, metrics);
+            textSize = Math.min(textSize, maxSize);
+        }
+        captions.setFixedTextSize(TypedValue.COMPLEX_UNIT_PX, textSize);
         captions.setBottomPaddingFraction(SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION);
         updateCaptionCues();
     }
