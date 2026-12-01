@@ -39,6 +39,25 @@ final class FullscreenControlsCheck {
     private void call(String name) throws Exception {
         Method m = screen.getClass().getDeclaredMethod(name); m.setAccessible(true); m.invoke(screen);
     }
+    private void timelineTouch(float from,float to) throws Exception {
+        View bar=view("timeline");long now=SystemClock.uptimeMillis();
+        for(int i=0;i<=6;i++){
+            int action=i==0?android.view.MotionEvent.ACTION_DOWN:i==6?android.view.MotionEvent.ACTION_UP:android.view.MotionEvent.ACTION_MOVE;
+            android.view.MotionEvent event=android.view.MotionEvent.obtain(now,now+i*25,action,bar.getWidth()*(from+(to-from)*i/6),bar.getHeight()/2f,0);
+            bar.dispatchTouchEvent(event);event.recycle();
+        }
+    }
+    private void assertTimeline() throws Exception {
+        View bar=view("timeline");check(bar.isEnabled()==standard,"Elder timeline must be read-only; standard must be interactive");
+        long original=position;timelineTouch(.72f,.72f);
+        check(standard?position!=original:position==original,"Timeline tap mode rule failed");
+        long tapped=position;timelineTouch(.25f,.50f);
+        check(standard?position!=tapped:position==original,"Timeline drag mode rule failed");
+        bar.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD,null);
+        if(!standard)check(position==original,"Accessibility action bypassed elder read-only progress");
+        position=60_000;call("refreshControls");
+        check(bar.isEnabled()==standard,"Refresh re-enabled elder timeline");
+    }
     private void ui(Work work) {
         AtomicReference<Throwable> failure = new AtomicReference<>();
         test.runOnMainSync(() -> { try { work.run(); } catch (Throwable e) { failure.set(e); } });
@@ -100,6 +119,7 @@ final class FullscreenControlsCheck {
             test.waitForIdleSync();
             ui(() -> {
                 assertLayout();
+                assertTimeline();
                 call("liftCaptions");
                 check(((androidx.media3.ui.PlayerView)get(screen,"video")).getSubtitleView().getPaddingBottom()==0,
                         "Caption still reserves footer space instead of using the normal video bottom");

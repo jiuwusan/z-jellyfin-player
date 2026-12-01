@@ -58,6 +58,9 @@ h2 { font-size: 26px; line-height: 1.4; }
 .latestCount, .seriesIndicator { position:absolute; top:12px; left:12px; display:flex; align-items:center; justify-content:center; width:30px; height:30px; padding:0; border-radius:100em; background:#00a4dc; color:#fff; font-size:16px; font-weight:500; line-height:1; box-shadow:0 2px 2px #00000024,0 1px 5px #0000001f,0 3px 1px -2px #0003; }
 .seriesIndicator { top:5px; left:auto; right:5px; }
 .seriesIndicator svg { width:20px; height:20px; fill:none; stroke:#fff; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+#seek:disabled { opacity:1; cursor:default; }
+#seek:disabled::-webkit-slider-thumb { width:0; height:0; box-shadow:none; }
+#seek:disabled::-moz-range-thumb { width:0; height:0; border:0; }
 
 .resumeEpisode {
   position: absolute; inset-inline-start: 12px; bottom: 54px;

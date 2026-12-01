@@ -32,7 +32,7 @@
  $('.surface').addEventListener('click',()=>{if(activeMenu){closeMenu();return;}if(player.classList.contains('controls-hidden'))show();else if(!mustStay()){clearTimeout(hideTimer);player.classList.add('controls-hidden');}});
  $('#previous-track').addEventListener('click',()=>change(-1));$('#next-track').addEventListener('click',()=>change(1));
  function change(delta){index=Math.max(0,Math.min(2,index+delta));position=0;renderContent();show();notify(type==='episode'?`第 ${index+1} 集`:`第 ${index+1} 部`);}
- timeline.addEventListener('pointerdown',()=>{dragging=true;show();});timeline.addEventListener('input',()=>{position=Number(timeline.value);updateTime();show();});timeline.addEventListener('change',()=>{dragging=false;if(position===duration)setState('paused');show();});
+ timeline.addEventListener('input',()=>{updateTime();});
  document.addEventListener('pointerup',()=>{touching=false;dragging=false;scheduleHide();});document.addEventListener('pointercancel',()=>{touching=false;dragging=false;scheduleHide();});
  player.addEventListener('pointerdown',()=>{touching=true;clearTimeout(hideTimer);});
  player.addEventListener('pointerdown',e=>{if(activeMenu&&!e.target.closest('.track-menu,.tracks,.surface'))closeMenu(false);},true);

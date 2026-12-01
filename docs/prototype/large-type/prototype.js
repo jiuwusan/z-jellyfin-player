@@ -220,7 +220,7 @@ function player(){
     (i.parent?'<p>'+esc(epLabel(i)+" · "+i.name)+'</p>':'<p>'+esc(i.year+" · "+i.type)+'</p>')+'</div>'+
     '<div class="playerTools"><button type="button" data-track-menu="subtitle" aria-expanded="false" aria-controls="track-menu"><span class="captionIcon" aria-hidden="true">CC</span>字幕</button>'+
     '<button type="button" data-track-menu="audio" aria-expanded="false" aria-controls="track-menu"><span class="audioIcon" aria-hidden="true">♪</span>音轨</button></div></div>'+
-   '<div class="playerBottom"><input type="range" id="seek" min="0" max="'+i.length+'" value="'+playTime+'" aria-label="播放进度">'+
+   '<div class="playerBottom"><input type="range" id="seek" min="0" max="'+i.length+'" value="'+playTime+'" disabled tabindex="-1" aria-label="播放进度，仅显示">'+
     '<div class="playerToolbar"><span class="playerTime" id="times">'+time(playTime)+' / '+time(i.length)+'</span>'+
     '<div class="transport">'+(i.parent?episodeButton(adjacentEpisode(current.id,-1),"上一集","‹"):"")+
     '<button class="transportButton seekButton" type="button" data-offset="-5" aria-label="后退 5 秒">−5<span aria-hidden="true">秒</span></button>'+
@@ -450,7 +450,7 @@ document.addEventListener("input",e=>{
   current.query=e.target.value;
   document.querySelector("#results").innerHTML=searchResults(current.query);
  }
- if(e.target.id==="seek"&&playerKey)seekTo(Number(e.target.value));
+ if(e.target.id==="seek"&&playerKey)updateTime();
 });
 document.addEventListener("submit",e=>{
  if(e.target.id!=="settings")return;

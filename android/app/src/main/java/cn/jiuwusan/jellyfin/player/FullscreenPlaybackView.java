@@ -156,6 +156,8 @@ final class FullscreenPlaybackView extends FrameLayout {
         timeline.setBufferedColor(0x9affffff);
         timeline.setUnplayedColor(0x60ffffff);
         timeline.setKeyTimeIncrement(5_000);
+        timeline.setFocusable(!style.largeUi());
+        timeline.setImportantForAccessibility(style.largeUi()?IMPORTANT_FOR_ACCESSIBILITY_NO:IMPORTANT_FOR_ACCESSIBILITY_AUTO);
         bindScrubbing();
 
         transportRow = new FrameLayout(context);
@@ -490,23 +492,27 @@ final class FullscreenPlaybackView extends FrameLayout {
     private void bindScrubbing() {
         timeline.addListener(new TimeBar.OnScrubListener() {
             @Override public void onScrubStart(TimeBar bar, long position) {
+                if (!canScrub()) return;
                 scrubbing = true;
                 restartControlsTimeout();
                 updateTime(position, player == null ? C.TIME_UNSET : player.getDuration());
             }
 
             @Override public void onScrubMove(TimeBar bar, long position) {
+                if (!canScrub()) return;
                 updateTime(position, player == null ? C.TIME_UNSET : player.getDuration());
             }
 
             @Override public void onScrubStop(TimeBar bar, long position, boolean canceled) {
                 scrubbing = false;
-                if (!canceled && canSeek()) seekTo(position);
+                if (!canceled && canScrub()) seekTo(position);
+                if (style.largeUi() && player != null) timeline.setPosition(player.getCurrentPosition());
                 refreshControls();
                 restartControlsTimeout();
             }
         });
     }
+    private boolean canScrub() { return !style.largeUi() && canSeek(); }
 
     private void seekBy(long offset) {
         if (!canSeek()) return;
@@ -560,7 +566,8 @@ final class FullscreenPlaybackView extends FrameLayout {
         bufferingStatus.setVisibility(!preparing && player != null && player.getPlayWhenReady()
                 && player.getPlaybackState() == Player.STATE_BUFFERING ? VISIBLE : GONE);
         boolean seekable = canSeek();
-        if (timeline.isEnabled() != seekable) timeline.setEnabled(seekable);
+        boolean interactive = canScrub();
+        if (timeline.isEnabled() != interactive) timeline.setEnabled(interactive);
         timeline.setAlpha(preparing ? .45f : 1f);
         counters.setAlpha(preparing ? .45f : 1f);
         enable(rewind, seekable);
