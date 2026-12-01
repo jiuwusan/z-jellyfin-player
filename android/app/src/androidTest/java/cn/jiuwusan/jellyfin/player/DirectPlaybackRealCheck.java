@@ -75,7 +75,10 @@ final class DirectPlaybackRealCheck {
                 return chain.proceed(chain.request());
             }).build());
             List<JellyfinApi.Item> items = api.resumeItems();
-            if (items.isEmpty()) items = api.latestItems();
+            if (items.isEmpty()) {
+                items=new java.util.ArrayList<>();
+                for(HomeFeed.LatestGroup<JellyfinApi.Item> group:api.latestGroups())items.addAll(group.items);
+            }
             JellyfinApi.Item chosen = null;
             for (JellyfinApi.Item item : items) if ("Movie".equals(item.type) || "Episode".equals(item.type)) { chosen = item; break; }
             check(chosen != null, "No playable saved-account media");

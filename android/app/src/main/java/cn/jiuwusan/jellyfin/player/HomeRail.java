@@ -19,6 +19,7 @@ final class HomeRail extends RecyclerView {
         Position(String id,int offset){this.id=id;this.offset=offset;}
     }
     final HomeFeed.Section section;
+    final String libraryId;
     final int cardWidth;
     private final LibraryUi style;
     private final List<JellyfinApi.Item> items;
@@ -29,8 +30,12 @@ final class HomeRail extends RecyclerView {
     private boolean directionChosen;
     HomeRail(LibraryUi style,List<JellyfinApi.Item> items,HomeFeed.Section section,int availableWidth,
              BrowseMemory memory,LibraryUi.ItemAction details,LibraryUi.ItemAction play){
-        super(style.context());this.style=style;this.items=items;this.section=section;this.memory=memory;
-        memoryKey="homeRail:"+section.name();
+        this(style,items,section,availableWidth,memory,details,play,"");
+    }
+    HomeRail(LibraryUi style,List<JellyfinApi.Item> items,HomeFeed.Section section,int availableWidth,
+             BrowseMemory memory,LibraryUi.ItemAction details,LibraryUi.ItemAction play,String libraryId){
+        super(style.context());this.style=style;this.items=items;this.section=section;this.memory=memory;this.libraryId=libraryId;
+        memoryKey="homeRail:"+section.name()+(libraryId.isEmpty()?"":":"+libraryId);
         cardWidth=Math.max(1,Math.round(availableWidth*(section==HomeFeed.Section.RESUME?.86f:section==HomeFeed.Section.NEXT?.53f:.30f)));
         layout=new LinearLayoutManager(getContext(),HORIZONTAL,false);setLayoutManager(layout);
         setHorizontalScrollBarEnabled(false);setItemAnimator(null);setItemViewCacheSize(2);setNestedScrollingEnabled(false);

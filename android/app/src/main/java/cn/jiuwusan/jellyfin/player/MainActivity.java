@@ -894,7 +894,7 @@ public final class MainActivity extends Activity {
             if(!item.played && items.stream().noneMatch(resumed -> resumed.id.equals(item.id))) next.add(item);
         }
         for(JellyfinApi.Item item:cached.latestItems) withLocalProgress(item);
-        return new HomeFeed.Result<>(items, next, cached.latestItems);
+        return HomeFeed.grouped(items, next, cached.latestGroups);
     }
 
     private void homePage() {
@@ -965,8 +965,8 @@ public final class MainActivity extends Activity {
                             }
                             return items;
                         }
-                        @Override public List<JellyfinApi.Item> latest() throws Exception {
-                            return recentItems(connection.latestItems());
+                        @Override public List<HomeFeed.LatestGroup<JellyfinApi.Item>> latestGroups() throws Exception {
+                            return connection.latestGroups();
                         }
                         @Override public List<JellyfinApi.Item> next() throws Exception {
                             return connection.nextItems();
@@ -1007,12 +1007,17 @@ public final class MainActivity extends Activity {
             for(HomeFeed.Section section:HomeFeed.Section.values()) {
                 content.append(section.name());
                 for(JellyfinApi.Item item:result.list(section)) content.append('|').append(item.id).append(':')
-                        .append(item.resumeMs).append(':').append(item.played).append(':').append(item.title);
+                        .append(item.resumeMs).append(':').append(item.played).append(':').append(item.title)
+                        .append(':').append(item.childCount).append(':').append(item.posterTag).append(':').append(item.backdropTag);
+            }
+            for(HomeFeed.LatestGroup<JellyfinApi.Item> group:result.latestGroups){
+                content.append("|library:").append(group.id).append(':').append(group.name).append(':').append(group.items.size());
             }
             if (renderedContent.equals(content.toString())) return;
             renderedContent = content.toString();
             HomeContent.render(view,libraryUi,result,screenWidth(),browseMemory,
-                    MainActivity.this::openHomeDetails,MainActivity.this::playHomeItem,MainActivity.this::librariesPage);
+                    MainActivity.this::openHomeDetails,MainActivity.this::playHomeItem,MainActivity.this::librariesPage,
+                    id->librariesPage(savedCatalog,id));
         }
     }
 
@@ -1055,24 +1060,18 @@ public final class MainActivity extends Activity {
         });
     }
 
-    private List<JellyfinApi.Item> recentItems(List<JellyfinApi.Item> items) {
-        Set<String> seen = new HashSet<>();
-        List<JellyfinApi.Item> result = new ArrayList<>();
-        for (JellyfinApi.Item item : items) {
-            String key = item.seriesId.isEmpty() ? item.id : item.seriesId;
-            if (seen.add(key)) result.add(item);
-        }
-        return result;
-    }
-
     private void librariesPage() {
         librariesPage(savedCatalog);
     }
 
     private void librariesPage(LibraryCatalog catalog) {
+        librariesPage(catalog,null);
+    }
+    private void librariesPage(LibraryCatalog catalog,String selectedId) {
         browseTab = BrowseTab.LIBRARY;
         LinearLayout view = panel("媒体库", true, this::homePage, browseTab);
         if (catalog != null) {
+            selectLibrary(catalog,selectedId);
             showCatalog(view, catalog);
             return;
         }
@@ -1093,6 +1092,7 @@ public final class MainActivity extends Activity {
                     if (page != expected) return;
                     if (pending.wasShown()) view.setTag(R.id.loading_handoff, true);
                     pending.finish();
+                    selectLibrary(savedCatalog,selectedId);
                     showCatalog(view, savedCatalog);
                 });
             } catch (Exception error) {
@@ -1102,6 +1102,9 @@ public final class MainActivity extends Activity {
                 });
             }
         });
+    }
+    private static void selectLibrary(LibraryCatalog catalog,String id){
+        if(id!=null)for(LibraryLocation location:catalog.tabs)if(location.folder.id.equals(id)){catalog.selected=location;break;}
     }
 
     private void showCatalog(LinearLayout view, LibraryCatalog catalog) {

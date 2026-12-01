@@ -21,7 +21,13 @@ const mediaLibraries=[
  {id:"series",name:"电视剧",items:["detective","neon","palace"]},
  {id:"favorites",name:"自建片库",items:["desert"]}
 ];
-const latest=["lighthouse","n2","ep4","palace","desert","forest"];
+// Example responses from the server, grouped per visible library, not locally merged.
+const latestLibraries=[
+ {id:"movies",name:"电影",items:["lighthouse","forest"]},
+ {id:"series",name:"电视剧",items:["detective","n3","palace"]},
+ {id:"favorites",name:"自建片库",items:["desert"]}
+];
+const latestChildCounts={detective:6,palace:2};
 const next=["n3","p2","ep2"];
 const records={ep1:1961,forest:1098,lighthouse:314,n2:2500};
 // Preview fixture only; no App or server state is changed.
@@ -112,13 +118,14 @@ function card(id,mode="poster"){
  const watchTime=resume?time(records[id])+" / "+time(i.length):"";
  const coverInfo=resumeStyle?'<span class="resumeShade" aria-hidden="true"></span>'+
  '<span class="resumeType">'+esc(type)+'</span>'+
+ (mode==="latest"&&latestChildCounts[id]?'<span class="latestCount" aria-label="本次分组包含 '+latestChildCounts[id]+' 集">'+latestChildCounts[id]+'</span>':"")+
  (episode?'<span class="resumeEpisode">'+esc(episodeNumber)+'</span>':"")+
  (resume?'<span class="watchTime">'+watchTime+'</span>'+progress(id):"")+
  (resumeStyle&&mode!=="latest"?'<button class="quickPlayHit" type="button" data-home-play="'+id+'" aria-label="'+esc((resume?"继续观看 ":"播放 ")+name)+'">'+'<svg class="quickPlayIcon" viewBox="0 0 34 34" aria-hidden="true"><path d="M12.5,9.5 L26,17 L12.5,24.5 Z"/></svg></button>':""): "";
  const content='<span class="cover '+(landscape?"landscape":"")+'">'+art(i.art)+coverInfo+'</span>'+
  '<span class="cardCopy"><span class="name">'+titleMarkup+'</span>'+
  (resumeStyle||landscape&&episode?"":'<span class="sub">'+esc(detail)+'</span>')+'</span>';
- if(resumeStyle)return '<div class="card homeCard">'+content+
+ if(resumeStyle)return '<div class="card homeCard'+(mode==="latest"?' latestHomeCard':'')+'">'+content+
  '<button class="homeCardDetails" type="button" data-home-details="'+id+'" aria-label="'+esc("查看详情 "+name+"，"+detail)+'"></button></div>';
  return '<button class="card" type="button" data-open-item="'+id+'">'+content+'</button>';
 }
@@ -132,7 +139,7 @@ function home(){
  const resumed=Object.keys(records).filter(id=>records[id]>0&&records[id]<catalog[id].length);
  if(resumed.length)return section("继续观看",homeCards(resumed,"resume"));
  if(previewParams.get("next")!=="empty"&&next.length)return section("接下来",homeCards(next,"fallback"));
- if(previewParams.get("latest")!=="empty"&&latest.length)return section("最近添加",homeCards(latest,"latest"));
+ if(previewParams.get("latest")!=="empty"&&latestLibraries.some(library=>library.items.length))return latestLibraries.filter(library=>library.items.length).map(library=>section("最近添加 · "+esc(library.name),homeCards(library.items,"latest"))).join("");
  return section("发现影片",'<div class="empty">暂无可观看的影片。<br><button class="primary" data-jump="library">前往媒体库</button></div>');
 }
 function library(){

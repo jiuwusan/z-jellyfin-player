@@ -55,6 +55,8 @@ h2 { font-size: 26px; line-height: 1.4; }
   border-radius: var(--radius-small); background: #0009; color: #fff;
   font-size: 18px; font-weight: 500; line-height: 1.5; pointer-events: none;
 }
+.latestCount { position:absolute; top:12px; left:12px; display:flex; align-items:center; justify-content:center; width:2em; height:2em; padding:0; border-radius:100em; background:#00a4dc; color:#fff; font-size:17.6px; font-weight:500; line-height:1; box-shadow:0 2px 2px #00000024,0 1px 5px #0000001f,0 3px 1px -2px #0003; }
+
 .resumeEpisode {
   position: absolute; inset-inline-start: 12px; bottom: 54px;
   color: #fff; font-size: 20px; font-weight: 500; line-height: 1.5;
@@ -168,6 +170,7 @@ h2 { font-size: 26px; line-height: 1.4; }
 
 /* Fallback wide cards do not display watch progress. */
 .fallback .resumeEpisode { bottom: 22px; }
+.latestHomeCard .resumeEpisode { bottom: 12px; }
 
 /* Home uses a single vertical list; scrolling belongs to the page. */
 .homeStack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; padding-block: 3px 5px; }

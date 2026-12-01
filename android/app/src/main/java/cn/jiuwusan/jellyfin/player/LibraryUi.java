@@ -187,6 +187,7 @@ final class LibraryUi {
     private View card(JellyfinApi.Item item, boolean wide, boolean progress, boolean homeCard,
                       boolean resumeStyle, int width, Runnable action, Runnable playback) {
         int radius = resumeStyle ? RADIUS_PANEL : RADIUS_CONTROL;
+        boolean latest = homeCard && playback == null;
         LinearLayout tile = column();
         tile.setTag(R.id.browse_item_id,item.id);
         FrameLayout cover = picture(item, wide, resumeStyle ? 0 : radius, wide, false, homeCard && !wide);
@@ -240,6 +241,7 @@ final class LibraryUi {
                 ? itemType.isEmpty() ? year : year.isEmpty() ? itemType : itemType + " · " + year
                 : episodeTitle.isEmpty() ? episode
                 : episode.isEmpty() ? episodeTitle : episode + " · " + episodeTitle;
+        if (latest && !wide && item.seriesName.isEmpty()) subtitle=year;
         if (!resumeStyle && !subtitle.isEmpty()) {
             TextView info = label(subtitle, size(17,12), MUTED, false);
             info.setMaxLines(2);
@@ -269,13 +271,15 @@ final class LibraryUi {
                 TextView episodeLabel = label((item.season > 1 ? "第" + item.season + "季 " : "")
                         + "第" + item.index + "集", size(20,13), TEXT, true);
                 episodeLabel.setSingleLine(true);
+                episodeLabel.setTag("home-episode");
                 episodeLabel.setEllipsize(TextUtils.TruncateAt.END);
                 episodeLabel.setShadowLayer(dp(2), 0, dp(1), 0xcc000000);
                 FrameLayout.LayoutParams episodeBounds = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM | Gravity.START);
-                episodeBounds.setMargins(dp(12), 0, dp(68), dp(progress ? size(54,42) : size(22,17)));
+                episodeBounds.setMargins(dp(12), 0, dp(latest?12:68), dp(latest?12:progress ? size(54,42) : size(22,17)));
                 cover.addView(episodeLabel, episodeBounds);
             }
             TextView type = label(item.collection ? "合集" : item.series || !item.seriesName.isEmpty() ? "剧集" : "电影", size(18,11), TEXT, false);
+            type.setTag("home-type");
             type.setPadding(dp(9), dp(3), dp(9), dp(3));
             type.setBackground(rounded(0xb0101010, RADIUS_SMALL));
             FrameLayout.LayoutParams typeBounds = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
@@ -284,6 +288,17 @@ final class LibraryUi {
             tile.setContentDescription("查看详情 " + name
                     + (subtitle.isEmpty() ? "" : "，" + subtitle)
                     + (progress ? "，已观看 " + watchTime : ""));
+        }
+        if (latest && item.series && item.childCount > 1) {
+            TextView count=label(Integer.toString(item.childCount),size(18,12),Color.WHITE,false);
+            count.setTag("latest-count");count.setGravity(Gravity.CENTER);count.setIncludeFontPadding(false);
+            count.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+            count.setBackground(rounded(ACCENT,100));count.setElevation(dp(2));
+            count.setContentDescription("本次分组包含 "+item.childCount+" 集");
+            int diameter=dp(size(36,25));
+            FrameLayout.LayoutParams bounds=new FrameLayout.LayoutParams(diameter,diameter,Gravity.TOP|(largeUi()?Gravity.START:Gravity.END));
+            bounds.setMargins(dp(size(12,3)),dp(size(12,3)),dp(size(12,3)),0);
+            cover.addView(count,bounds);
         }
         if(homeCard && playback != null) addResumeIcon(cover, progress ? "继续观看 " + name : "播放 " + name, playback, !resumeStyle);
         scrollActionable(tile, action);

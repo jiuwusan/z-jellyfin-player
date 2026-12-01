@@ -176,10 +176,23 @@ final class JellyfinApi {
                 .addQueryParameter("limit", "16").build(), null).getJSONArray("Items")));
     }
 
-    List<Item> latestItems() throws Exception {
-        return displayYears(entries(new JSONArray(response("读取最近添加", url("Items/Latest").addQueryParameter("userId", userId)
-                .addQueryParameter("IncludeItemTypes", "Movie,Episode,Video,Series")
-                .addQueryParameter("groupItems", "true").addQueryParameter("limit", "12").build(), null))));
+    List<HomeFeed.LatestGroup<Item>> latestGroups() throws Exception {
+        JSONObject configuration = userConfiguration();
+        java.util.Set<String> excluded = new java.util.HashSet<>();
+        JSONArray ids = configuration.optJSONArray("LatestItemsExcludes");
+        if (ids != null) for (int i=0;i<ids.length();i++) excluded.add(ids.optString(i));
+        List<HomeFeed.LatestGroup<Item>> groups = new ArrayList<>();
+        for (Item library : libraries()) {
+            if (!HomeFeed.latestLibrary(library.id,library.collectionType,excluded)) continue;
+            List<Item> items = displayYears(entries(new JSONArray(response("读取最近添加", url("Items/Latest")
+                    .addQueryParameter("userId", userId).addQueryParameter("parentId", library.id)
+                    .addQueryParameter("groupItems", "true").addQueryParameter("limit", "16")
+                    .addQueryParameter("fields", "PrimaryImageAspectRatio,Path")
+                    .addQueryParameter("imageTypeLimit", "1").addQueryParameter("enableImageTypes", "Primary,Backdrop,Thumb")
+                    .build(), null))));
+            groups.add(new HomeFeed.LatestGroup<>(library.id,library.title,items));
+        }
+        return groups;
     }
 
     LibraryItemsPage libraryItems(Item parent, boolean catalog, int offset) throws Exception {

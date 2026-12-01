@@ -35,7 +35,12 @@
   const libraries = [{id:'series',name:'电视剧',items:['detective','neon','palace','mountains','coast','wild']}, {id:'movies',name:'电影',items:['forest','lighthouse','desert','letter','return','south']}, {id:'collections',name:'电影系列',items:['journey']}];
   const records = {ep1:1961,forest:1098,lighthouse:314,n2:2500,desert:6900};
   const nextUp = ['n3','p2','ep4'];
-  const latest = ['lighthouse','ep4','n3','palace','desert','forest'];
+  // Preview of independent /Items/Latest responses. Counts come from server groups.
+  const latestLibraries = [
+    {id:'movies',name:'电影',items:['lighthouse','desert','forest','letter','return','south']},
+    {id:'series',name:'电视剧',items:['detective','n3','palace','mountains','coast','wild']}
+  ];
+  const latestChildCounts = {detective:6,palace:2};
   const preferences = {audio:'Chinese',subtitle:'Chinese',defaultAudio:false};
   let paused = false, menu = '', subtitle = '简体中文 · SRT', audio = '国语 · AAC 2.0';
   let playerId = '', position = 0, ticker, hideTimer, toastTimer, preparing = false, scrubbing = false;
@@ -87,10 +92,12 @@
   function home() {
     const ids = Object.keys(records).filter(id => resume(id) > 0);
     const section=(title,items,kind,render)=>items.length ? `<section class="home-section"><div class="section-heading"><h2>${title}</h2></div><div class="rail home-rail ${kind}" tabindex="0" aria-label="${title}，可横向滑动">${items.map(render).join('')}</div></section>` : '';
-    return `<div class="page-pad home-page">${section('继续观看',ids,'resume-rail',id=>resumeCard(id).replace('resume-card ','resume-card card '))}${section('接下来',nextUp,'next-rail',nextCard)}${section('最近添加',latest,'latest-rail',id=>{
-      const item=media[id], parent=media[item.parent || id];
-      return `<article class="latest-card card"><span class="cover">${art(parent.art)}</span><span class="next-title">${escape(titleOf(id))}</span><span class="next-meta">${item.type==='episode'?episodeLabel(item):typeName(item.type)+' · '+item.year}</span><button class="card-details" data-details="${id}" aria-label="查看 ${titleOf(id)} 详情"></button></article>`;
-    })}</div>`;
+    const recent = latestLibraries.filter(library=>library.items.length).map(library=>`<section class="home-section latest-section" id="latest-${library.id}"><div class="section-heading"><h2>最近添加 · ${escape(library.name)}</h2><button class="latest-more" data-library="${library.id}" aria-label="浏览${escape(library.name)}媒体库"><span>更多</span>${icon('chevron')}</button></div><div class="rail home-rail latest-rail" tabindex="0" aria-label="最近添加 · ${escape(library.name)}，可横向滑动">${library.items.map(id=>{
+      const item=media[id], parent=media[item.parent || id], count=latestChildCounts[id];
+      return `<article class="latest-card card"><span class="cover">${art(parent.art)}${count?`<span class="latest-count" aria-label="本次分组包含 ${count} 集">${count}</span>`:''}</span><span class="next-title">${escape(titleOf(id))}</span><span class="next-meta">${item.type==='episode'?episodeLabel(item):String(parent.year)}</span><button class="card-details" data-details="${id}" aria-label="查看 ${escape(titleOf(id))} 详情"></button></article>`;
+    }).join('')}</div></section>`).join('');
+    const latestPreview = new URLSearchParams(location.search).get('preview') === 'latest';
+    return `<div class="page-pad home-page">${latestPreview ? '' : section('继续观看',ids,'resume-rail',id=>resumeCard(id).replace('resume-card ','resume-card card '))+section('接下来',nextUp,'next-rail',nextCard)}${recent}</div>`;
   }
   function library() {
     const selected = libraries.find(item => item.id === state.library) || libraries[0];
@@ -180,7 +187,7 @@
     if(button.dataset.page) { markInside(); go({page:button.dataset.page,library:state.library,feed:state.feed}); }
     else if(button.dataset.details) details(button.dataset.details);
     else if(button.dataset.play) play(button.dataset.play,button.dataset.start === undefined ? undefined : Number(button.dataset.start),button.dataset.queue || '');
-    else if(button.dataset.library) { state.library=button.dataset.library; state.scroll=0; history.replaceState(state,'',urlFor(state)); render(); }
+    else if(button.dataset.library) { if(state.page === 'home') { markInside(); go({page:'library',library:button.dataset.library,feed:state.feed}); } else { state.library=button.dataset.library; state.scroll=0; history.replaceState(state,'',urlFor(state)); render(); } }
     else if(button.dataset.season) { state.season=Number(button.dataset.season); state.scroll=content.scrollTop; history.replaceState(state,'',urlFor(state)); render(); }
     else if(button.dataset.settingsTab) { state.tab=button.dataset.settingsTab; state.scroll=0; history.replaceState(state,'',urlFor(state)); render(); }
     else if(button.dataset.language) languageDialog(button.dataset.language);
@@ -220,4 +227,5 @@
   window.addEventListener('resize',() => { if(sheet.open) placeSheet(); });
   history.replaceState(state,'',location.href);
   render();
+  if(state.page === 'home' && location.hash.startsWith('#latest-')) requestAnimationFrame(()=>document.getElementById(location.hash.slice(1))?.scrollIntoView({block:'start'}));
 })();
