@@ -41,6 +41,11 @@
     {id:'series',name:'电视剧',items:['detective','n3','palace','mountains','coast','wild']}
   ];
   const latestChildCounts = {detective:6,palace:2};
+  // Library samples are server user-data counts, independent of latest group sizes.
+  const seriesUnplayed = {detective:12,neon:100,palace:0};
+  const seriesPlayed = new Set(['palace']);
+  const countText = count => count>99?'99+':String(count);
+  const seriesIndicator = id => media[id].type!=='series'||!Object.hasOwn(seriesUnplayed,id)?'':seriesUnplayed[id]>0?`<span class="series-indicator" aria-label="未看 ${seriesUnplayed[id]} 集">${countText(seriesUnplayed[id])}</span>`:seriesPlayed.has(id)?`<span class="series-indicator" aria-label="已全部看完">${icon('check')}</span>`:'';
   const preferences = {audio:'Chinese',subtitle:'Chinese',defaultAudio:false};
   let paused = false, menu = '', subtitle = '简体中文 · SRT', audio = '国语 · AAC 2.0';
   let playerId = '', position = 0, ticker, hideTimer, toastTimer, preparing = false, scrubbing = false;
@@ -83,7 +88,7 @@
   }
   function posterCard(id, number = 0) {
     const item = media[id];
-    return `<button class="poster-card" data-details="${id}" aria-label="查看 ${item.name} 详情"><span class="cover">${art(item.art)}${watched(id) ? watchedMark : ''}${item.type === 'collection' ? `<span class="collection-badge">${item.members.length} 部</span>` : ''}${number ? `<span class="episode-number">${String(number).padStart(2,'0')}</span>` : ''}</span><span class="poster-title">${escape(item.name)}</span><span class="poster-meta">${typeName(item.type)} · ${item.year}</span></button>`;
+    return `<button class="poster-card" data-details="${id}" aria-label="查看 ${item.name} 详情"><span class="cover">${art(item.art)}${seriesIndicator(id)}${watched(id) ? watchedMark : ''}${item.type === 'collection' ? `<span class="collection-badge">${item.members.length} 部</span>` : ''}${number ? `<span class="episode-number">${String(number).padStart(2,'0')}</span>` : ''}</span><span class="poster-title">${escape(item.name)}</span><span class="poster-meta">${typeName(item.type)} · ${item.year}</span></button>`;
   }
   function nextCard(id) {
     const item=media[id], parent=media[item.parent || id];
@@ -94,7 +99,7 @@
     const section=(title,items,kind,render)=>items.length ? `<section class="home-section"><div class="section-heading"><h2>${title}</h2></div><div class="rail home-rail ${kind}" tabindex="0" aria-label="${title}，可横向滑动">${items.map(render).join('')}</div></section>` : '';
     const recent = latestLibraries.filter(library=>library.items.length).map(library=>`<section class="home-section latest-section" id="latest-${library.id}"><div class="section-heading"><h2>最近添加 · ${escape(library.name)}</h2><button class="latest-more" data-library="${library.id}" aria-label="浏览${escape(library.name)}媒体库"><span>更多</span>${icon('chevron')}</button></div><div class="rail home-rail latest-rail" tabindex="0" aria-label="最近添加 · ${escape(library.name)}，可横向滑动">${library.items.map(id=>{
       const item=media[id], parent=media[item.parent || id], count=latestChildCounts[id];
-      return `<article class="latest-card card"><span class="cover">${art(parent.art)}${count?`<span class="latest-count" aria-label="本次分组包含 ${count} 集">${count}</span>`:''}</span><span class="next-title">${escape(titleOf(id))}</span><span class="next-meta">${item.type==='episode'?episodeLabel(item):String(parent.year)}</span><button class="card-details" data-details="${id}" aria-label="查看 ${escape(titleOf(id))} 详情"></button></article>`;
+      return `<article class="latest-card card"><span class="cover">${art(parent.art)}${count?`<span class="latest-count" aria-label="本次分组包含 ${count} 集">${countText(count)}</span>`:''}</span><span class="next-title">${escape(titleOf(id))}</span><span class="next-meta">${item.type==='episode'?episodeLabel(item):String(parent.year)}</span><button class="card-details" data-details="${id}" aria-label="查看 ${escape(titleOf(id))} 详情"></button></article>`;
     }).join('')}</div></section>`).join('');
     const latestPreview = new URLSearchParams(location.search).get('preview') === 'latest';
     return `<div class="page-pad home-page">${latestPreview ? '' : section('继续观看',ids,'resume-rail',id=>resumeCard(id).replace('resume-card ','resume-card card '))+section('接下来',nextUp,'next-rail',nextCard)}${recent}</div>`;

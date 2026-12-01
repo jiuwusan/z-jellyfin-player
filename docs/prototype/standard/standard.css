@@ -1554,6 +1554,7 @@ dialog {
 .latest-section .section-heading h2 { min-width:0; }
 .latest-more { flex:none; display:flex; align-items:center; justify-content:center; gap:1px; min-width:44px; height:44px; padding:0 12px 0 8px; margin-inline-end:-24px; border:0; background:transparent; color:var(--sub); font-size:14px; white-space:nowrap; }
 .latest-more svg { width:16px; height:16px; }
-.latest-count { position:absolute; top:3px; right:3px; display:flex; align-items:center; justify-content:center; width:2em; height:2em; padding:0; border-radius:100em; color:#fff; background:#00a4dc; font-size:12.32px; line-height:1; font-weight:500; box-shadow:0 2px 2px #00000024,0 1px 5px #0000001f,0 3px 1px -2px #0003; }
+.latest-count, .series-indicator { position:absolute; top:3px; right:3px; display:flex; align-items:center; justify-content:center; width:20px; height:20px; padding:0; border-radius:100em; color:#fff; background:#00a4dc; font-size:11px; line-height:1; font-weight:500; box-shadow:0 2px 2px #00000024,0 1px 5px #0000001f,0 3px 1px -2px #0003; }
+.series-indicator svg { width:15px; height:15px; stroke-width:2.2; }
 .latest-card .next-meta { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .home-rail .card:focus-within { outline:1px solid var(--blue); outline-offset:-1px; }

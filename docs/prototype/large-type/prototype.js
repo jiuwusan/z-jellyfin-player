@@ -28,6 +28,10 @@ const latestLibraries=[
  {id:"favorites",name:"自建片库",items:["desert"]}
 ];
 const latestChildCounts={detective:6,palace:2};
+const seriesUnplayed={detective:12,neon:100,palace:0};
+const seriesPlayed=new Set(["palace"]);
+const countText=count=>count>99?"99+":String(count);
+const seriesIndicator=id=>catalog[id].type!=="剧集"||!Object.hasOwn(seriesUnplayed,id)?"":seriesUnplayed[id]>0?'<span class="seriesIndicator" aria-label="未看 '+seriesUnplayed[id]+' 集">'+countText(seriesUnplayed[id])+'</span>':seriesPlayed.has(id)?'<span class="seriesIndicator" aria-label="已全部看完"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12 9 16 19 6"/></svg></span>':"";
 const next=["n3","p2","ep2"];
 const records={ep1:1961,forest:1098,lighthouse:314,n2:2500};
 // Preview fixture only; no App or server state is changed.
@@ -118,11 +122,11 @@ function card(id,mode="poster"){
  const watchTime=resume?time(records[id])+" / "+time(i.length):"";
  const coverInfo=resumeStyle?'<span class="resumeShade" aria-hidden="true"></span>'+
  '<span class="resumeType">'+esc(type)+'</span>'+
- (mode==="latest"&&latestChildCounts[id]?'<span class="latestCount" aria-label="本次分组包含 '+latestChildCounts[id]+' 集">'+latestChildCounts[id]+'</span>':"")+
+ (mode==="latest"&&latestChildCounts[id]?'<span class="latestCount" aria-label="本次分组包含 '+latestChildCounts[id]+' 集">'+countText(latestChildCounts[id])+'</span>':"")+
  (episode?'<span class="resumeEpisode">'+esc(episodeNumber)+'</span>':"")+
  (resume?'<span class="watchTime">'+watchTime+'</span>'+progress(id):"")+
  (resumeStyle&&mode!=="latest"?'<button class="quickPlayHit" type="button" data-home-play="'+id+'" aria-label="'+esc((resume?"继续观看 ":"播放 ")+name)+'">'+'<svg class="quickPlayIcon" viewBox="0 0 34 34" aria-hidden="true"><path d="M12.5,9.5 L26,17 L12.5,24.5 Z"/></svg></button>':""): "";
- const content='<span class="cover '+(landscape?"landscape":"")+'">'+art(i.art)+coverInfo+'</span>'+
+ const content='<span class="cover '+(landscape?"landscape":"")+'">'+art(i.art)+coverInfo+(mode==="poster"?seriesIndicator(id):"")+'</span>'+
  '<span class="cardCopy"><span class="name">'+titleMarkup+'</span>'+
  (resumeStyle||landscape&&episode?"":'<span class="sub">'+esc(detail)+'</span>')+'</span>';
  if(resumeStyle)return '<div class="card homeCard'+(mode==="latest"?' latestHomeCard':'')+'">'+content+

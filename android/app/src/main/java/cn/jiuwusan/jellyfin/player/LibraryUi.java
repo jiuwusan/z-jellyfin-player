@@ -290,16 +290,16 @@ final class LibraryUi {
                     + (progress ? "，已观看 " + watchTime : ""));
         }
         if (latest && item.series && item.childCount > 1) {
-            TextView count=label(Integer.toString(item.childCount),size(18,12),Color.WHITE,false);
+            TextView count=numberLabel();count.setText(countText(item.childCount));
             count.setTag("latest-count");count.setGravity(Gravity.CENTER);count.setIncludeFontPadding(false);
-            count.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
             count.setBackground(rounded(ACCENT,100));count.setElevation(dp(2));
             count.setContentDescription("本次分组包含 "+item.childCount+" 集");
-            int diameter=dp(size(36,25));
+            int diameter=dp(size(30,20));
             FrameLayout.LayoutParams bounds=new FrameLayout.LayoutParams(diameter,diameter,Gravity.TOP|(largeUi()?Gravity.START:Gravity.END));
             bounds.setMargins(dp(size(12,3)),dp(size(12,3)),dp(size(12,3)),0);
             cover.addView(count,bounds);
         }
+        if(!homeCard){SeriesBadge badge=new SeriesBadge();cover.addView(badge,seriesBadgeBounds());badge.bind(item);}
         if(homeCard && playback != null) addResumeIcon(cover, progress ? "继续观看 " + name : "播放 " + name, playback, !resumeStyle);
         scrollActionable(tile, action);
         return tile;
@@ -380,11 +380,43 @@ final class LibraryUi {
     }
 
     /** A persistent card: only its content and image binding change during recycling. */
+    private static String countText(int count){return count>99?"99+":Integer.toString(count);}
+    private TextView numberLabel(){
+        TextView count=label("",size(16,11),Color.WHITE,false);
+        count.setGravity(Gravity.CENTER);count.setIncludeFontPadding(false);
+        count.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        return count;
+    }
+    private FrameLayout.LayoutParams seriesBadgeBounds(){
+        int diameter=dp(size(30,20));
+        FrameLayout.LayoutParams bounds=new FrameLayout.LayoutParams(diameter,diameter,Gravity.TOP|Gravity.END);
+        bounds.setMargins(dp(size(5,3)),dp(size(5,3)),dp(size(5,3)),0);return bounds;
+    }
+    private final class SeriesBadge extends FrameLayout {
+        final TextView count=numberLabel();
+        final ImageView completed=new ImageView(context);
+        SeriesBadge(){
+            super(context);setTag("series-indicator");setBackground(rounded(ACCENT,100));setElevation(dp(2));
+            count.setTag("series-count");addView(count,new FrameLayout.LayoutParams(-1,-1));
+            completed.setTag("series-completed");completed.setImageResource(R.drawable.ic_watched);
+            int inset=dp(size(5,3));completed.setPadding(inset,inset,inset,inset);
+            addView(completed,new FrameLayout.LayoutParams(-1,-1));clear();
+        }
+        void clear(){setVisibility(View.GONE);setContentDescription(null);count.setText("");count.setVisibility(View.GONE);completed.setVisibility(View.GONE);}
+        void bind(JellyfinApi.Item item){
+            clear();if(!item.series||item.unplayedItemCount<0)return;
+            if(item.unplayedItemCount>0){
+                count.setText(countText(item.unplayedItemCount));count.setVisibility(View.VISIBLE);setVisibility(View.VISIBLE);
+                setContentDescription("未看 "+item.unplayedItemCount+" 集");
+            }else if(item.played){completed.setVisibility(View.VISIBLE);setVisibility(View.VISIBLE);setContentDescription("已全部看完");}
+        }
+    }
     final class PosterCard {
         final LinearLayout view = column();
         final ImageView image = new ImageView(context);
         final TextView title = label("", size(22,14), TEXT, true);
         final TextView info = label("", size(17,12), MUTED, false);
+        final SeriesBadge indicator=new SeriesBadge();
         PosterCard(int width) {
             FrameLayout cover = new FrameLayout(context);
             cover.setBackground(rounded(PANEL, RADIUS_CONTROL));
@@ -395,6 +427,7 @@ final class LibraryUi {
             image.setScaleType(ImageView.ScaleType.CENTER_CROP);
             image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             cover.addView(image, new FrameLayout.LayoutParams(-1, -1));
+            cover.addView(indicator,seriesBadgeBounds());
             view.addView(cover, new LinearLayout.LayoutParams(-1, Math.max(1, width * 24 / 16)));
             title.setPadding(0, dp(7), 0, 0);
             title.setMaxLines(largeUi() ? 2 : 1); title.setEllipsize(TextUtils.TruncateAt.END);
@@ -402,6 +435,7 @@ final class LibraryUi {
             view.addView(title); view.addView(info);
         }
         void bind(JellyfinApi.Item item, Runnable action) {
+            indicator.bind(item);
             view.setTag(R.id.browse_item_id,item.id);
             title.setText(item.seriesName.isEmpty() ? item.title : item.seriesName);
             boolean season = item.season > 0;
@@ -418,6 +452,7 @@ final class LibraryUi {
             bindPicture(image, item, false, false, false);
         }
         void unbind() {
+            indicator.clear();
             if (artwork != null) artwork.unbind(image);
             else image.setImageDrawable(null);
             view.setOnClickListener(null); view.setOnTouchListener(null);

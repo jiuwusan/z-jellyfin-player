@@ -198,7 +198,8 @@ final class JellyfinApi {
     LibraryItemsPage libraryItems(Item parent, boolean catalog, int offset) throws Exception {
         HttpUrl.Builder request = url("Items").addQueryParameter("userId", userId)
                 .addQueryParameter("StartIndex", Integer.toString(offset))
-                .addQueryParameter("Limit", Integer.toString(LIBRARY_PAGE_SIZE));
+                .addQueryParameter("Limit", Integer.toString(LIBRARY_PAGE_SIZE))
+                .addQueryParameter("EnableUserData", "true");
         if (parent != null) request.addQueryParameter("ParentId", parent.id);
         if (parent != null && parent.collection && !catalog) {
             // A collection owns its member ordering. Never recursively unfold or collapse its children.
@@ -683,7 +684,7 @@ final class JellyfinApi {
         // Session-local progress is updated on the UI thread when playback stops.
         boolean played;
         long resumeMs;
-        final int year, index, season, childCount;
+        final int year, index, season, childCount, unplayedItemCount;
         int seriesYear;
 
         int displayYear() { return seriesId.isEmpty() ? year : seriesYear; }
@@ -707,6 +708,8 @@ final class JellyfinApi {
             year = entry.optInt("ProductionYear");
             durationMs = Math.max(0, entry.optLong("RunTimeTicks")) / 10_000;
             JSONObject data = entry.optJSONObject("UserData");
+            unplayedItemCount = data == null || data.isNull("UnplayedItemCount") ? -1
+                    : Math.max(-1,data.optInt("UnplayedItemCount",-1));
             played = data != null && data.optBoolean("Played");
             long position = data == null || played ? 0 : data.optLong("PlaybackPositionTicks");
             resumeMs = Math.max(0, position) / 10_000;
