@@ -116,7 +116,7 @@ public final class MainActivity extends Activity {
     private String rememberedKey;
     private LibraryLocation rememberedLibrary;
     private boolean homeDirty;
-    private boolean playbackSettingsSelected;
+    private SettingsTab selectedSettingsTab = SettingsTab.SUBSCRIPTION;
     private int browsingWidthPixels;
     private int browsingHeightDp;
     private static final class LocalProgress {
@@ -142,6 +142,14 @@ public final class MainActivity extends Activity {
             this.icon = icon;
             this.title = title;
         }
+    }
+
+    private enum SettingsTab {
+        SUBSCRIPTION("订阅"), PLAYBACK("播放"), DISPLAY("界面");
+
+        final String title;
+
+        SettingsTab(String title) { this.title = title; }
     }
 
     private final Runnable progress = new Runnable() {
@@ -344,38 +352,47 @@ public final class MainActivity extends Activity {
             root.addView(tabs, root.indexOfChild(scroll), new LinearLayout.LayoutParams(-1, -2));
             content.setPadding(contentGutter(), dp(6), contentGutter(), dp(30));
         }
-        TextView subscriptionTab = addLibraryTab(tabs, "订阅", true);
-        TextView playbackTab = addLibraryTab(tabs, "播放", false);
-        subscriptionTab.setContentDescription("订阅设置分类");
-        playbackTab.setContentDescription("播放设置分类");
-        Drawable selectedMarker = subscriptionTab.getBackground();
-        LinearLayout view = column(), playbackSettings = column();
-        content.addView(view); content.addView(playbackSettings);
-        playbackSettings.setVisibility(View.GONE);
+        SettingsTab[] categories = SettingsTab.values();
+        TextView[] tabViews = new TextView[categories.length];
+        LinearLayout[] sections = new LinearLayout[categories.length];
+        for (SettingsTab category : categories) {
+            int index = category.ordinal();
+            boolean initial = category == SettingsTab.SUBSCRIPTION;
+            TextView tab = addLibraryTab(tabs, category.title, initial);
+            tab.setContentDescription(category.title + "设置分类");
+            tabViews[index] = tab;
+            LinearLayout section = column();
+            section.setVisibility(initial ? View.VISIBLE : View.GONE);
+            sections[index] = section;
+            content.addView(section);
+        }
+        LinearLayout view = sections[SettingsTab.SUBSCRIPTION.ordinal()];
+        LinearLayout playbackSettings = sections[SettingsTab.PLAYBACK.ordinal()];
+        displaySettings(sections[SettingsTab.DISPLAY.ordinal()]);
+        Drawable selectedMarker = tabViews[SettingsTab.SUBSCRIPTION.ordinal()].getBackground();
         View.OnClickListener selectTab = selected -> {
-            boolean playbackSelected = selected == playbackTab;
-            if (playbackTab.isSelected() == playbackSelected) return;
+            if (selected.isSelected()) return;
             View focus = getCurrentFocus();
             if (focus != null) { hideKeyboard(focus); focus.clearFocus(); }
-            subscriptionTab.setSelected(!playbackSelected); playbackTab.setSelected(playbackSelected);
-            subscriptionTab.setTextColor(playbackSelected ? LibraryUi.MUTED : LibraryUi.ACCENT_LIGHT);
-            playbackTab.setTextColor(playbackSelected ? LibraryUi.ACCENT_LIGHT : LibraryUi.MUTED);
-            subscriptionTab.setTypeface(null, playbackSelected ? Typeface.NORMAL : Typeface.BOLD);
-            playbackTab.setTypeface(null, playbackSelected ? Typeface.BOLD : Typeface.NORMAL);
-            subscriptionTab.setBackground(playbackSelected ? null : selectedMarker);
-            playbackTab.setBackground(playbackSelected ? selectedMarker : null);
-            view.setVisibility(playbackSelected ? View.GONE : View.VISIBLE);
-            playbackSettings.setVisibility(playbackSelected ? View.VISIBLE : View.GONE);
-            playbackSettingsSelected = playbackSelected;
-            if (playbackSelected && playbackSettings.getChildCount() == 0) {
-                displaySettings(playbackSettings);
+            for (SettingsTab category : categories) {
+                int index = category.ordinal();
+                TextView tab = tabViews[index];
+                boolean activeTab = tab == selected;
+                tab.setSelected(activeTab);
+                tab.setTextColor(activeTab ? LibraryUi.ACCENT_LIGHT : LibraryUi.MUTED);
+                tab.setTypeface(null, activeTab ? Typeface.BOLD : Typeface.NORMAL);
+                tab.setBackground(null);
+                sections[index].setVisibility(activeTab ? View.VISIBLE : View.GONE);
+                if (activeTab) selectedSettingsTab = category;
+            }
+            selected.setBackground(selectedMarker);
+            if (selectedSettingsTab == SettingsTab.PLAYBACK && playbackSettings.getChildCount() == 0) {
                 if (api != null) subscriptionLanguages(playbackSettings);
                 else text(playbackSettings, "连接订阅后可设置音频和字幕语言偏好。");
             }
             scroll.scrollTo(0, 0);
         };
-        libraryUi.actionable(subscriptionTab, () -> selectTab.onClick(subscriptionTab));
-        libraryUi.actionable(playbackTab, () -> selectTab.onClick(playbackTab));
+        for (TextView tab : tabViews) libraryUi.actionable(tab, () -> selectTab.onClick(tab));
         SubscriptionSettings active = subscriptionController == null ? null : subscriptionController.state();
         if(!libraryUi.largeUi() && active!=null) {
             StandardSubscriptionPanel standard=new StandardSubscriptionPanel(libraryUi,active,active.configuration.settings(settings),
@@ -384,7 +401,7 @@ public final class MainActivity extends Activity {
             view.addView(standard); subscriptionStatus=standard.status;
             String currentStatus=message.isEmpty() ? subscriptionMessage : message;
             if(!currentStatus.isEmpty()) subscriptionStatus.setText(currentStatus);
-            if(playbackSettingsSelected) selectTab.onClick(playbackTab);
+            selectTab.onClick(tabViews[selectedSettingsTab.ordinal()]);
             return;
         }
         section(view, "家庭影音订阅");
@@ -455,7 +472,7 @@ public final class MainActivity extends Activity {
             }));
         }
         text(view, "更换或清除订阅需要确认密码；普通同步不会修改音轨或字幕偏好。");
-        if (playbackSettingsSelected) selectTab.onClick(playbackTab);
+        selectTab.onClick(tabViews[selectedSettingsTab.ordinal()]);
     }
 
     private int size(int large, int standard) { return libraryUi.size(large,standard); }
@@ -497,7 +514,6 @@ public final class MainActivity extends Activity {
     }
 
     private void displaySettings(LinearLayout view) {
-        settingsSection(view,"界面显示");
         Switch mode=new Switch(this);
         mode.setId(R.id.large_ui_switch);
         mode.setText("长辈模式");

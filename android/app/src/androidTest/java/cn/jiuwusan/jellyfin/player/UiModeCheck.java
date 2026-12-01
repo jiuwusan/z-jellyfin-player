@@ -33,9 +33,11 @@ final class UiModeCheck {
         return null;
     }
     private View root() { return activity.findViewById(android.R.id.content); }
-    private void openPlaybackSettings() {
-        invoke("settingsPage",new Class<?>[]{String.class},"");
-        View tab=text(root(),"播放"); check(tab!=null,"Playback settings tab missing"); tab.performClick();
+    private void selectSettingsTab(String title) {
+        View tab = text(root(), title);
+        check(tab != null && tab.isShown(), "Settings tab missing: " + title);
+        tab.performClick();
+        check(tab.isSelected(), "Settings tab was not selected: " + title);
     }
     void run() {
         Bundle out=new Bundle();
@@ -60,9 +62,13 @@ final class UiModeCheck {
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK));
             SystemClock.sleep(1500);
             ui(() -> {
-                openPlaybackSettings();
+                invoke("settingsPage",new Class<?>[]{String.class},"");
+                selectSettingsTab("播放");
+                View playbackSwitch = text(root(),"长辈模式");
+                check(playbackSwitch == null || !playbackSwitch.isShown(), "Display switch is still visible in playback settings");
+                selectSettingsTab("界面");
                 View setting=text(root(),"长辈模式");
-                check(setting instanceof Switch,"Local large UI switch missing");
+                check(setting instanceof Switch && setting.isShown(),"Local large UI switch missing in display settings");
                 Object connection=field("api"), settings=field("settings");
                 String subscription=test.getTargetContext().getSharedPreferences(SubscriptionSettings.STORE,0).getString("sealed",null);
                 BrowseMemory memory=(BrowseMemory)field("browseMemory");
@@ -72,13 +78,15 @@ final class UiModeCheck {
                 check(field("api")==connection && field("settings")==settings,"Display switch replaced connection");
                 check(memory.get("ui-mode-check")==marker,"Display switch discarded cached data");
                 check(java.util.Objects.equals(subscription,test.getTargetContext().getSharedPreferences(SubscriptionSettings.STORE,0).getString("sealed",null)),"Display mode changed the saved subscription");
-                check(text(root(),"长辈模式") instanceof Switch,"Switch disappeared while rebuilding settings");
+                check(text(root(),"界面").isSelected() && text(root(),"长辈模式").isShown(),
+                        "Settings did not stay on the display tab while rebuilding");
                 check(((Switch)text(root(),"长辈模式")).isChecked()!=previous,"Display mode not applied");
                 ((Switch)text(root(),"长辈模式")).setChecked(previous);
                 check(((Switch)text(root(),"长辈模式")).isChecked()==previous,"Original mode not restored");
                 String status=(String)field("subscriptionMessage");
                 try {
                     ((Switch)text(root(),"长辈模式")).setChecked(false);
+                    selectSettingsTab("订阅");
                     java.lang.reflect.Field message=MainActivity.class.getDeclaredField("subscriptionMessage");message.setAccessible(true);
                     message.set(activity,"受控同步失败，请重试");
                     invoke("settingsPage",new Class<?>[]{String.class},"");
@@ -87,6 +95,7 @@ final class UiModeCheck {
                 finally {
                     try { java.lang.reflect.Field message=MainActivity.class.getDeclaredField("subscriptionMessage");message.setAccessible(true);message.set(activity,status); }
                     catch(ReflectiveOperationException e) { throw new AssertionError(e); }
+                    selectSettingsTab("界面");
                     ((Switch)text(root(),"长辈模式")).setChecked(previous);
                 }
                 memory.remove("ui-mode-check");
@@ -98,7 +107,7 @@ final class UiModeCheck {
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK));
                 ui(() -> check(!((LibraryUi)field("libraryUi")).largeUi(),"Standard mode was not loaded on Activity startup"));
             } finally { DisplayStyle.save(test.getTargetContext(),previous); }
-            out.putString("result","ALL_PASS: local display toggle / live settings rebuild / same connection+subscription / cached data retained / restart persistence / previous mode restored");
+            out.putString("result","ALL_PASS: display tab / local display toggle / live settings rebuild / same connection+subscription / cached data retained / restart persistence / previous mode restored");
             test.finish(Activity.RESULT_OK,out);
         } catch(Throwable e) {
             out.putString("failure",android.util.Log.getStackTraceString(e)); test.finish(Activity.RESULT_CANCELED,out);
