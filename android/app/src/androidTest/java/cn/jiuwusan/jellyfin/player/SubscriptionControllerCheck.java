@@ -110,13 +110,24 @@ final class SubscriptionControllerCheck {
                 } catch (Exception e) {
                   throw new java.io.IOException(e);
                 }
+                String body;
+                try {
+                  body =
+                      testMode == 1
+                          ? SubscriptionCheck.envelopeUnchanged("\"fixture\"", 1)
+                          : testMode == 5 || testMode == 7
+                              ? SubscriptionCheck.envelopeError(2410, "订阅已停用")
+                              : SubscriptionCheck.envelopeConfig(json, "\"fixture\"");
+                } catch (Exception e) {
+                  throw new java.io.IOException(e);
+                }
                 return new Response.Builder()
                     .request(chain.request())
                     .protocol(Protocol.HTTP_1_1)
-                    .code(testMode == 1 ? 304 : testMode == 5 || testMode == 7 ? 410 : 200)
+                    .code(200)
                     .message("fixture")
                     .header("ETag", "\"fixture\"")
-                    .body(ResponseBody.create(json.toString(), MediaType.get("application/json")))
+                    .body(ResponseBody.create(body, MediaType.get("application/json")))
                     .build();
               })
               .build();

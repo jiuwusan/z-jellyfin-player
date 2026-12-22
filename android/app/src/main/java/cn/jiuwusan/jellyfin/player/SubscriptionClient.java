@@ -2,7 +2,6 @@ package cn.jiuwusan.jellyfin.player;
 
 import android.content.Context;
 import android.os.Build;
-import android.util.Base64;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -31,55 +30,15 @@ final class SubscriptionClient {
     static Link parse(String raw) {
       HttpUrl parsed = HttpUrl.parse(raw.trim());
       if (parsed == null
-          || !"https".equals(parsed.scheme())
+          || (!"https".equals(parsed.scheme()) && !"http".equals(parsed.scheme()))
           || !parsed.username().isEmpty()
           || !parsed.password().isEmpty()
           || parsed.query() != null)
-        throw new IllegalArgumentException("订阅链接必须为 HTTPS，且不能包含账号或查询参数");
+        throw new IllegalArgumentException("订阅链接必须为 HTTP 或 HTTPS，且不能包含账号或查询参数");
       String secret = parsed.fragment();
-      java.util.List<String> segments = parsed.pathSegments();
-      int n = segments.size();
-      if (n < 4
-          || !"config".equals(segments.get(n - 1))
-          || !"subscription".equals(segments.get(n - 2))
-          || !"v1".equals(segments.get(n - 3))
-          || !"api".equals(segments.get(n - 4))
-          || secret == null
-          || !secret.matches("[A-Za-z0-9_-]{43}")) throw new IllegalArgumentException("订阅链接格式无效");
-      byte[] decoded;
-      try {
-        decoded = Base64.decode(secret, Base64.URL_SAFE | Base64.NO_PADDING | Base64.NO_WRAP);
-      } catch (Exception e) {
+      if (secret == null || !secret.matches("[A-Za-z0-9._~-]{16,128}"))
         throw new IllegalArgumentException("订阅令牌无效");
-      }
-      if (decoded.length != 32
-          || !Base64.encodeToString(decoded, Base64.URL_SAFE | Base64.NO_PADDING | Base64.NO_WRAP)
-              .equals(secret)) throw new IllegalArgumentException("订阅令牌无效");
       return new Link(parsed.toString(), secret, parsed.newBuilder().fragment(null).build());
-    }
-
-    static Link fromCache(String raw, String expectedId) {
-      try {
-        return parse(raw);
-      } catch (IllegalArgumentException ignored) {
-      }
-      HttpUrl parsed = HttpUrl.parse(raw);
-      if (parsed == null) throw new IllegalArgumentException("订阅缓存无效");
-      java.util.List<String> parts = parsed.pathSegments();
-      int n = parts.size();
-      if (n < 5
-          || !"api".equals(parts.get(n - 5))
-          || !"v1".equals(parts.get(n - 4))
-          || !"subscriptions".equals(parts.get(n - 3))
-          || !parts.get(n - 2).equals(expectedId)
-          || !"config".equals(parts.get(n - 1))) throw new IllegalArgumentException("订阅缓存无效");
-      return parse(
-          parsed
-              .newBuilder()
-              .removePathSegment(n - 2)
-              .setPathSegment(n - 3, "subscription")
-              .build()
-              .toString());
     }
 
     @Override
@@ -104,11 +63,13 @@ final class SubscriptionClient {
     final ManagedConfiguration configuration;
     final String etag;
     final boolean notModified;
+    final String feedbackUrl;
 
-    Fetch(ManagedConfiguration c, String etag, boolean same) {
+    Fetch(ManagedConfiguration c, String etag, boolean same, String feedbackUrl) {
       configuration = c;
       this.etag = etag;
       notModified = same;
+      this.feedbackUrl = feedbackUrl;
     }
   }
 
@@ -159,13 +120,6 @@ final class SubscriptionClient {
             .header("X-Client-Version-Code", Integer.toString(version));
     if (current != null && etag != null && !etag.isEmpty()) request.header("If-None-Match", etag);
     try (Response response = http.newCall(request.build()).execute()) {
-      if (response.code() == 401 || response.code() == 403 || response.code() == 410)
-        throw new Revoked();
-      if (response.code() == 426) throw new Unsupported();
-      if (response.code() == 304) {
-        if (current == null) throw new IOException("订阅缺少本地配置");
-        return new Fetch(current, etag, true);
-      }
       if (response.code() != 200 || response.body() == null) throw new IOException("订阅服务暂时不可用");
       if (response.body().contentLength() > 65536) throw new IOException("订阅响应过大");
       ByteArrayOutputStream bytes = new ByteArrayOutputStream();
@@ -177,22 +131,55 @@ final class SubscriptionClient {
           bytes.write(block, 0, read);
         }
       }
-      ManagedConfiguration value;
+      JSONObject envelope;
       try {
-        value =
-            ManagedConfiguration.parse(
-                new JSONObject(bytes.toString(StandardCharsets.UTF_8.name())), version);
+        envelope = new JSONObject(bytes.toString(StandardCharsets.UTF_8.name()));
       } catch (Exception e) {
         throw new Unsupported();
       }
-      String received = response.header("ETag", "");
+      if (!envelope.has("code")) throw new Unsupported();
+      int code = envelope.optInt("code", -1);
+      if (code == 1401 || code == 2410) throw new Revoked();
+      if (code == 2426) throw new Unsupported();
+      if (code != 200) throw new IOException("订阅服务暂时不可用");
+      JSONObject data = envelope.optJSONObject("data");
+      if (data == null) throw new Unsupported();
+      String received = data.optString("etag", response.header("ETag", ""));
       if (received.length() > 256) throw new Unsupported();
-      return new Fetch(value, received, false);
+      if (data.optBoolean("unchanged", false)) {
+        if (current == null) throw new IOException("订阅缺少本地配置");
+        return new Fetch(current, received.isEmpty() ? etag : received, true, null);
+      }
+      JSONObject configJson = data.optJSONObject("config");
+      if (configJson == null) throw new Unsupported();
+      ManagedConfiguration value;
+      try {
+        value = ManagedConfiguration.parse(configJson, version);
+      } catch (Exception e) {
+        throw new Unsupported();
+      }
+      String feedbackUrl = data.optString("feedbackUrl", "feedback");
+      if (feedbackUrl.length() > 512) feedbackUrl = "feedback";
+      return new Fetch(value, received, false, feedbackUrl);
     }
   }
 
-  void feedback(Link link, String device, long revision, String status, String code) {
+  static HttpUrl resolveFeedbackEndpoint(Link link, String feedbackUrl) {
+    String target = feedbackUrl == null || feedbackUrl.trim().isEmpty() ? "feedback" : feedbackUrl.trim();
+    HttpUrl endpoint = link.url.resolve(target);
+    if (endpoint == null
+        || !endpoint.scheme().equals(link.url.scheme())
+        || !endpoint.host().equals(link.url.host())
+        || endpoint.port() != link.url.port()) {
+      return null;
+    }
+    return endpoint;
+  }
+
+  void feedback(Link link, String feedbackUrl, String device, long revision, String status, String code) {
     try {
+      HttpUrl endpoint = resolveFeedbackEndpoint(link, feedbackUrl);
+      if (endpoint == null) return;
       JSONObject value =
           new JSONObject()
               .put("deviceId", device)
@@ -201,8 +188,6 @@ final class SubscriptionClient {
               .put("revision", revision)
               .put("status", status)
               .put("errorCode", code);
-      java.util.List<String> path = link.url.pathSegments();
-      HttpUrl endpoint = link.url.newBuilder().setPathSegment(path.size() - 1, "feedback").build();
       Request request =
           new Request.Builder()
               .url(endpoint)

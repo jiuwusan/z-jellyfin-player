@@ -1,0 +1,29 @@
+{
+  "code": 200,
+  "message": "成功",
+  "data": {
+    "unchanged": false,
+    "etag": "\"11111111111111111111111111111111:0123456789abcdef0123456789abcdef:1\"",
+    "feedbackUrl": "feedback",
+    "config": {
+      "schemaVersion": 3,
+      "serverInstanceId": "11111111111111111111111111111111",
+      "subscriptionId": "0123456789abcdef0123456789abcdef",
+      "revision": 1,
+      "minClientVersionCode": 72,
+      "refreshIntervalSeconds": 900,
+      "connection": {
+        "proxy": null,
+        "jellyfin": {
+          "baseUrl": "https://jf.example.com",
+          "username": "example",
+          "password": "example-placeholder"
+        }
+      },
+      "playback": {
+        "resolution": "1080p",
+        "totalBitrateBps": 4000000
+      }
+    }
+  }
+}

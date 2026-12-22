@@ -84,7 +84,7 @@ final class SubscriptionSettingsCheck {
     private void add(String link) throws Exception {
         candidate.set(null);
         ui(() -> {
-            View input = control("粘贴完整 HTTPS 订阅链接");
+            View input = control("粘贴完整订阅链接");
             check(input instanceof EditText, "The subscription form is missing its link field");
             ((EditText) input).setText(link);
             click("保存并连接");
@@ -128,7 +128,7 @@ final class SubscriptionSettingsCheck {
             activity = test.startActivitySync(new Intent(Intent.ACTION_MAIN)
                     .setClassName(test.getTargetContext().getPackageName(), MainActivity.class.getName())
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
-            String config = SubscriptionCheck.config(1).toString();
+            String config = SubscriptionCheck.envelopeConfig(SubscriptionCheck.config(1), "\"fixture-1\"");
             OkHttpClient transport = new OkHttpClient.Builder().addInterceptor(chain -> new Response.Builder()
                     .request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("fixture")
                     .body(ResponseBody.create(config, MediaType.get("application/json"))).build()).build();
@@ -148,7 +148,7 @@ final class SubscriptionSettingsCheck {
             for (boolean elder : new boolean[]{false, true}) {
                 ui(() -> {
                     render(elder);
-                    check(control("粘贴完整 HTTPS 订阅链接") == null && control("保存并连接") == null
+                    check(control("粘贴完整订阅链接") == null && control("保存并连接") == null
                             && control("更换订阅") == null, "A saved link can be edited in settings");
                     View sync = control("立即同步"), clear = control("清除订阅");
                     check(sync != null && clear != null && control("复制订阅链接") != null,
@@ -170,7 +170,7 @@ final class SubscriptionSettingsCheck {
             ui(() -> check(controller.state() != null, "An incorrect password cleared the subscription"));
             submitPassword((String) field("SETTINGS_CONFIRMATION").get(null));
             test.waitForIdleSync();
-            ui(() -> check(controller.state() == null && control("粘贴完整 HTTPS 订阅链接") instanceof EditText,
+            ui(() -> check(controller.state() == null && control("粘贴完整订阅链接") instanceof EditText,
                     "Confirming clear did not return to the add form"));
             add(SubscriptionCheck.link().replace("hub.example.com", "other.example.com"));
             result.putString("result", "ALL_PASS: first add / read-only link / standard actions row / quality in both playback tabs / incorrect clear password / confirmed clear / re-add");

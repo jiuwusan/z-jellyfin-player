@@ -158,7 +158,8 @@ final class SubscriptionController {
                   previous.configuration,
                   fetched.etag,
                   System.currentTimeMillis(),
-                  false);
+                  false,
+                  previous.feedbackUrl);
           main.post(() -> {
             if (!active(request)) return;
             try {
@@ -185,7 +186,12 @@ final class SubscriptionController {
                 : validator.validate(candidate);
         SubscriptionSettings next =
             new SubscriptionSettings(
-                link.raw, fetched.configuration, fetched.etag, System.currentTimeMillis(), false);
+                link.raw,
+                fetched.configuration,
+                fetched.etag,
+                System.currentTimeMillis(),
+                false,
+                fetched.feedbackUrl);
         main.post(() -> {
           if (!active(request)) return;
           busy = false;
@@ -203,7 +209,12 @@ final class SubscriptionController {
             try {
               state =
                   new SubscriptionSettings(
-                      state.link, state.configuration, state.etag, state.checkedAt, true);
+                      state.link,
+                      state.configuration,
+                      state.etag,
+                      state.checkedAt,
+                      true,
+                      state.feedbackUrl);
               state.save(context, scope);
             } catch (Exception ignored) {
             }
@@ -272,6 +283,7 @@ final class SubscriptionController {
     executor.execute(() ->
         client.feedback(
             SubscriptionClient.Link.parse(value.link),
+            value.feedbackUrl,
             device,
             value.configuration.revision,
             status,

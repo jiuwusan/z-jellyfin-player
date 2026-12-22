@@ -321,10 +321,14 @@ final class SubscriptionLifecycleCheck {
           try {
             JSONObject next = SubscriptionCheck.config(2);
             next.getJSONObject("connection").getJSONObject("proxy").put("host", "changed.example.com");
-            body = next.toString();
+            body = scenario == 1
+                ? SubscriptionCheck.envelopeConfig(next, "\"fixture-next\"")
+                : scenario == 3
+                    ? SubscriptionCheck.envelopeError(2410, "订阅已停用")
+                    : SubscriptionCheck.envelopeUnchanged("\"fixture\"", 1);
           } catch (Exception e) { throw new java.io.IOException(e); }
           return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
-              .code(scenario == 1 ? 200 : scenario == 3 ? 410 : 304).message("fixture")
+              .code(200).message("fixture")
               .header("ETag", "\"fixture-next\"")
               .body(ResponseBody.create(body, MediaType.get("application/json"))).build();
         }).build();

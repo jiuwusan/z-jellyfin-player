@@ -26,15 +26,46 @@ final class SubscriptionCheck {
   }
 
   static String link() {
-    return "https://hub.example.com/prefix/api/v1/subscription/config#"
+    return "https://hub.example.com/prefix/api/jellyfin-subscription/client/config#"
         + Base64.encodeToString(new byte[32], Base64.URL_SAFE | Base64.NO_PADDING | Base64.NO_WRAP);
   }
 
   static JSONObject config(int revision) throws Exception {
     return new JSONObject(
-        "{\"schemaVersion\":2,\"serverInstanceId\":\"11111111111111111111111111111111\",\"subscriptionId\":\"00000000000000000000000000000001\",\"revision\":"
+        "{\"schemaVersion\":3,\"serverInstanceId\":\"11111111111111111111111111111111\",\"subscriptionId\":\"00000000000000000000000000000001\",\"revision\":"
             + revision
             + ",\"minClientVersionCode\":57,\"refreshIntervalSeconds\":900,\"connection\":{\"proxy\":{\"type\":\"http\",\"host\":\"proxy.example.com\",\"port\":8080,\"username\":\"fixture\",\"password\":\"fixture-proxy\"},\"jellyfin\":{\"baseUrl\":\"http://media.internal:8096/jellyfin\",\"username\":\"fixture\",\"password\":\"fixture-only\"}},\"playback\":{\"resolution\":\"1080p\",\"totalBitrateBps\":4000000}}");
+  }
+
+  static String envelopeConfig(JSONObject cfg, String etag) throws Exception {
+    return new JSONObject()
+        .put("code", 200)
+        .put("message", "成功")
+        .put(
+            "data",
+            new JSONObject()
+                .put("unchanged", false)
+                .put("etag", etag)
+                .put("feedbackUrl", "feedback")
+                .put("config", cfg))
+        .toString();
+  }
+
+  static String envelopeUnchanged(String etag, int revision) throws Exception {
+    return new JSONObject()
+        .put("code", 200)
+        .put("message", "成功")
+        .put(
+            "data",
+            new JSONObject()
+                .put("unchanged", true)
+                .put("etag", etag)
+                .put("revision", revision))
+        .toString();
+  }
+
+  static String envelopeError(int code, String message) throws Exception {
+    return new JSONObject().put("code", code).put("message", message).toString();
   }
 
   void run() {
@@ -43,9 +74,25 @@ final class SubscriptionCheck {
     try {
       SubscriptionClient.Link link = SubscriptionClient.Link.parse(link());
       check(!link.url.toString().contains("#"), "Secret remained in request URL");
+      SubscriptionClient.Link customPath =
+          SubscriptionClient.Link.parse("https://media.example.com/sub#Custom.Token_2026~Mom");
+      check(
+          customPath.url.toString().equals("https://media.example.com/sub")
+              && customPath.secret.equals("Custom.Token_2026~Mom"),
+          "Custom reverse-proxy path or custom token rejected");
+      SubscriptionClient.Link lanHttp =
+          SubscriptionClient.Link.parse("http://192.168.1.2:3000/api/jellyfin-subscription/client/config#LAN-Token-12345678");
+      check(lanHttp.url.scheme().equals("http"), "LAN HTTP subscription rejected");
+      check(
+          "https://media.example.com/feedback"
+              .equals(SubscriptionClient.resolveFeedbackEndpoint(customPath, "feedback").toString()),
+          "Relative feedbackUrl resolution failed");
+      check(
+          SubscriptionClient.resolveFeedbackEndpoint(customPath, "https://evil.example.com/feedback") == null,
+          "Cross-origin feedbackUrl accepted");
       try {
-        SubscriptionClient.Link.parse(link().replace("https:", "http:"));
-        throw new AssertionError("HTTP subscription accepted");
+        SubscriptionClient.Link.parse("https://media.example.com/sub#too-short");
+        throw new AssertionError("Short subscription token accepted");
       } catch (IllegalArgumentException expected) {
       }
       try {
@@ -78,14 +125,21 @@ final class SubscriptionCheck {
                 int n = count.incrementAndGet();
                 String body;
                 try {
-                  body = config(1).toString();
+                  body =
+                      n == 1
+                          ? envelopeConfig(config(1), "\"fixture-1\"")
+                          : n == 2
+                              ? envelopeUnchanged("\"fixture-1\"", 1)
+                              : n == 3
+                                  ? envelopeError(2410, "订阅已停用")
+                                  : envelopeError(2426, "客户端版本过低");
                 } catch (Exception e) {
                   throw new java.io.IOException(e);
                 }
                 return new Response.Builder()
                     .request(chain.request())
                     .protocol(Protocol.HTTP_1_1)
-                    .code(n == 1 ? 200 : n == 2 ? 304 : 410)
+                    .code(200)
                     .message("fixture")
                     .header("ETag", "\"fixture-1\"")
                     .body(ResponseBody.create(body, MediaType.get("application/json")))
@@ -95,13 +149,18 @@ final class SubscriptionCheck {
       SubscriptionClient client = new SubscriptionClient(57, fixture);
       check(client.directProxy() == Proxy.NO_PROXY, "Hub client depends on configured proxy");
       SubscriptionClient.Fetch fetched = client.fetch(link, null, "");
-      check(fetched.configuration.revision == 1, "Config not parsed");
+      check(fetched.configuration.revision == 1 && "feedback".equals(fetched.feedbackUrl), "Config not parsed");
       check(
-          client.fetch(link, fetched.configuration, fetched.etag).notModified, "304 not preserved");
+          client.fetch(link, fetched.configuration, fetched.etag).notModified, "unchanged not preserved");
       try {
         client.fetch(link, fetched.configuration, fetched.etag);
-        throw new AssertionError("Disabled response accepted");
+        throw new AssertionError("Disabled response (2410) accepted");
       } catch (SubscriptionClient.Revoked expected) {
+      }
+      try {
+        client.fetch(link, fetched.configuration, fetched.etag);
+        throw new AssertionError("Old-client response (2426) accepted");
+      } catch (SubscriptionClient.Unsupported expected) {
       }
       SubscriptionSettings state =
           new SubscriptionSettings(link.raw, fetched.configuration, fetched.etag, 12345, false);
@@ -116,27 +175,16 @@ final class SubscriptionCheck {
       check(
           loaded.configuration.revision == 1 && loaded.link.equals(state.link),
           "Encrypted state roundtrip failed");
-      fetched.configuration.raw.put("schemaVersion", 1).remove("serverInstanceId");
-      String legacyLink =
-          link.raw.replace(
-              "/subscription/config", "/subscriptions/00000000000000000000000000000001/config");
-      new SubscriptionSettings(legacyLink, fetched.configuration, "legacy-etag", 12345, false)
-          .save(test.getTargetContext(), scope);
-      SubscriptionSettings migrated = SubscriptionSettings.load(test.getTargetContext(), scope);
-      check(
-          migrated.link.equals(link.raw)
-              && migrated.etag.isEmpty()
-              && migrated.configuration.raw.getInt("schemaVersion") == 2,
-          "Trusted cached subscription required re-entering link after protocol upgrade");
       try {
-        ManagedConfiguration.parse(config(1).put("schemaVersion", 1), 57);
-        throw new AssertionError("Network v1 configuration accepted");
+        ManagedConfiguration.parse(config(1).put("schemaVersion", 2), 57);
+        throw new AssertionError("Non-v3 configuration accepted");
       } catch (IllegalArgumentException expected) {
       }
       out.putString(
           "result",
-          "ALL_PASS: HTTPS-only / fragment bearer / direct bootstrap / strict schema / quality"
-              + " mapping / 304 / revocation / encrypted cache and automatic v1 migration");
+          "ALL_PASS: flexible URL & token / fragment bearer / direct bootstrap / strict v3 schema"
+              + " / unchanged / 2410 revoked / 2426 unsupported / same-origin feedback / encrypted"
+              + " cache");
       test.finish(Activity.RESULT_OK, out);
     } catch (Throwable e) {
       out.putString("failure", android.util.Log.getStackTraceString(e));

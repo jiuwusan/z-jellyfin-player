@@ -14,18 +14,29 @@ import org.json.JSONObject;
 
 final class SubscriptionSettings {
   static final String STORE = "managed-subscription";
-  final String link, etag;
+  final String link, etag, feedbackUrl;
   final ManagedConfiguration configuration;
   final long checkedAt;
   final boolean blocked;
 
   SubscriptionSettings(
       String link, ManagedConfiguration config, String etag, long checkedAt, boolean blocked) {
+    this(link, config, etag, checkedAt, blocked, "feedback");
+  }
+
+  SubscriptionSettings(
+      String link,
+      ManagedConfiguration config,
+      String etag,
+      long checkedAt,
+      boolean blocked,
+      String feedbackUrl) {
     this.link = link;
     configuration = config;
     this.etag = etag;
     this.checkedAt = checkedAt;
     this.blocked = blocked;
+    this.feedbackUrl = feedbackUrl == null || feedbackUrl.trim().isEmpty() ? "feedback" : feedbackUrl.trim();
   }
 
   void save(Context context) throws Exception {
@@ -39,7 +50,8 @@ final class SubscriptionSettings {
             .put("configuration", configuration.raw)
             .put("etag", etag)
             .put("checkedAt", checkedAt)
-            .put("blocked", blocked);
+            .put("blocked", blocked)
+            .put("feedbackUrl", feedbackUrl);
     Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
     cipher.init(Cipher.ENCRYPT_MODE, key(scope, true));
     cipher.updateAAD(scope.getBytes(StandardCharsets.UTF_8));
@@ -72,20 +84,15 @@ final class SubscriptionSettings {
             new String(
                 cipher.doFinal(Base64.decode(pieces[1], Base64.DEFAULT)), StandardCharsets.UTF_8));
     JSONObject saved = json.getJSONObject("configuration");
-    SubscriptionClient.Link link =
-        SubscriptionClient.Link.fromCache(
-            json.getString("link"), saved.getString("subscriptionId"));
-    boolean legacy = saved.optInt("schemaVersion") == 1;
-    if (legacy) {
-      saved.put("schemaVersion", 2).put("serverInstanceId", "00000000000000000000000000000000");
-    }
+    SubscriptionClient.Link link = SubscriptionClient.Link.parse(json.getString("link"));
 
     return new SubscriptionSettings(
         link.raw,
         ManagedConfiguration.parse(saved, SubscriptionClient.appVersion(context)),
-        legacy ? "" : json.optString("etag", ""),
+        json.optString("etag", ""),
         json.optLong("checkedAt", 0),
-        json.optBoolean("blocked", false));
+        json.optBoolean("blocked", false),
+        json.optString("feedbackUrl", "feedback"));
   }
 
   static void clear(Context context, String scope) throws Exception {

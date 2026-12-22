@@ -46,7 +46,7 @@ final class ManagedConfiguration {
 
   static ManagedConfiguration parse(JSONObject value, int clientVersion) {
     try {
-      if (integer(value, "schemaVersion") != 2)
+      if (integer(value, "schemaVersion") != 3)
         throw new IllegalArgumentException("不支持的订阅协议，请更新 App");
       String id = string(value, "subscriptionId", 64);
       String instance = string(value, "serverInstanceId", 32);

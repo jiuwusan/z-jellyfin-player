@@ -417,11 +417,11 @@ public final class MainActivity extends Activity {
             EditText link = settingsField(view, "订阅链接", "", false);
             link.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
             link.setSelectAllOnFocus(true);
-            link.setHint("粘贴完整 HTTPS 订阅链接");
+            link.setHint("粘贴完整订阅链接");
             actionButton(view, "保存并连接", true, () -> {
                 String proposed = value(link);
                 try { SubscriptionClient.Link.parse(proposed); }
-                catch (Exception error) { subscriptionStatus.setText("请填写完整有效的 HTTPS 订阅链接"); return; }
+                catch (Exception error) { subscriptionStatus.setText("请填写完整有效的订阅链接"); return; }
                 if (subscriptionController == null) { subscriptionStatus.setText("订阅存储不可用，请重开 App 后重试"); return; }
                 subscriptionController.importLink(proposed);
             });
