@@ -29,7 +29,7 @@ final class LibraryUi {
     static final int MUTED = 0xffd2d2d2;
     static final int ACCENT = 0xff00a4dc;
     static final int ACCENT_LIGHT = 0xff70d5f5;
-    static final int ON_ACCENT = 0xff061820;
+    static final int ON_ACCENT = Color.WHITE;
     static final int SELECTED = 0x2500a4dc;
     static final int ERROR = 0xffffabad;
     static final int RADIUS_SMALL = 4;

@@ -293,7 +293,7 @@ public final class MainActivity extends Activity {
 
     private void bottomBar(LinearLayout root, BrowseTab selected) {
         View divider = new View(this);
-        divider.setBackgroundColor(LibraryUi.LINE);
+        divider.setBackgroundColor(libraryUi.largeUi() ? LibraryUi.LINE : 0x14ffffff);
         root.addView(divider, new LinearLayout.LayoutParams(-1, dp(1)));
         LinearLayout row = new LinearLayout(this);
         row.setBackgroundColor(libraryUi.largeUi() ? LibraryUi.PANEL : 0xff151619);
@@ -301,7 +301,9 @@ public final class MainActivity extends Activity {
         root.addView(row, new LinearLayout.LayoutParams(-1, -2));
         for (BrowseTab tab : BrowseTab.values()) {
             boolean active = tab == selected;
-            int color = active ? LibraryUi.ACCENT_LIGHT : LibraryUi.MUTED;
+            int activeColor = libraryUi.largeUi() ? LibraryUi.ACCENT_LIGHT : 0xff29b6eb;
+            int inactiveColor = libraryUi.largeUi() ? LibraryUi.MUTED : 0xff8a909a;
+            int color = active ? activeColor : inactiveColor;
             LinearLayout target = column();
             target.setGravity(Gravity.CENTER);
             target.setMinimumHeight(dp(size(68,48)));
@@ -310,7 +312,7 @@ public final class MainActivity extends Activity {
             row.addView(target, new LinearLayout.LayoutParams(0, -2, 1));
             if(!libraryUi.largeUi()) {
                 View marker=new View(this);
-                marker.setBackgroundColor(LibraryUi.ACCENT);
+                marker.setBackground(libraryUi.rounded(activeColor, 1));
                 marker.setVisibility(active ? View.VISIBLE : View.INVISIBLE);
                 LinearLayout.LayoutParams markerBounds=new LinearLayout.LayoutParams(dp(20),dp(2));
                 markerBounds.bottomMargin=dp(4);
