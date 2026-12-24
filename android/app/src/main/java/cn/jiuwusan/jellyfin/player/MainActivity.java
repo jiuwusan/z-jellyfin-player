@@ -258,14 +258,13 @@ public final class MainActivity extends Activity {
         if (back != null) toolbarButton(row, "‹", "返回", library, back);
         boolean home = getString(R.string.app_name).equals(title) && back == null;
         if (home) {
-            LinearLayout.LayoutParams logoBounds = new LinearLayout.LayoutParams(dp(size(38,26)), dp(size(38,26)));
-            logoBounds.setMarginStart(libraryUi.largeUi() ? -dp(5) : 0);
-            row.addView(libraryUi.brandMark(), logoBounds);
+            LinearLayout.LayoutParams logoBounds = new LinearLayout.LayoutParams(dp(size(36,26)), dp(size(36,26)));
+            row.addView(libraryUi.toolbarBrandMark(), logoBounds);
         }
         TextView heading = libraryUi.label(title, size(24,home ? 20 : 17), LibraryUi.TEXT, true);
         heading.setSingleLine();
         heading.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        heading.setPadding(back != null || home ? dp(10) : 0, 0, dp(4), 0);
+        heading.setPadding(home ? dp(8) : back != null ? dp(10) : 0, 0, dp(4), 0);
         row.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
         if (showTools) {
             if (!"搜索".equals(title)) toolbarButton(row, "⌕", "搜索影片", library, this::searchPage);

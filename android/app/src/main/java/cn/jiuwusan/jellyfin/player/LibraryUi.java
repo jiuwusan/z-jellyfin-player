@@ -77,8 +77,16 @@ final class LibraryUi {
     }
 
     ImageView brandMark() {
+        return brandGraphic(R.drawable.brand_mark);
+    }
+
+    ImageView toolbarBrandMark() {
+        return brandGraphic(R.drawable.ic_home_brand);
+    }
+
+    private ImageView brandGraphic(int resource) {
         ImageView mark = new ImageView(context);
-        mark.setImageResource(R.drawable.brand_mark);
+        mark.setImageResource(resource);
         mark.setScaleType(ImageView.ScaleType.FIT_CENTER);
         mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         return mark;
