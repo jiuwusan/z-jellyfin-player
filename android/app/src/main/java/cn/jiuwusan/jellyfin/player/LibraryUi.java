@@ -2,9 +2,20 @@ package cn.jiuwusan.jellyfin.player;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ColorFilter;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.PixelFormat;
+import android.graphics.Rect;
+import android.graphics.RectF;
+import android.graphics.Shader;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.os.Handler;
 import android.text.TextUtils;
@@ -29,6 +40,8 @@ final class LibraryUi {
     static final int MUTED = 0xffd2d2d2;
     static final int ACCENT = 0xff00a4dc;
     static final int ACCENT_LIGHT = 0xff70d5f5;
+    static final int[] PROGRESS_GRADIENT = { 0xff1b7ce0, 0xff06a4e6, 0xff45e0f5 };
+    static final float[] PROGRESS_STOPS = { 0f, 0.55f, 1f };
     static final int ON_ACCENT = Color.WHITE;
     static final int SELECTED = 0x2500a4dc;
     static final int ERROR = 0xffffabad;
@@ -527,19 +540,77 @@ final class LibraryUi {
     private void positionBar(FrameLayout frame, long position, long duration) {
         FrameLayout.LayoutParams bounds = new FrameLayout.LayoutParams(-1, dp(size(6,3)), Gravity.BOTTOM);
         bounds.setMargins(dp(12), 0, dp(12), dp(9));
-        ProgressBar bar = watchProgress(position, duration);
-        bar.setProgressBackgroundTintList(ColorStateList.valueOf(0x60ffffff));
-        frame.addView(bar, bounds);
+        frame.addView(watchProgress(position, duration, 0x60ffffff), bounds);
     }
 
     ProgressBar watchProgress(long position, long duration) {
+        return watchProgress(position, duration, 0xff5a5a5a);
+    }
+
+    private ProgressBar watchProgress(long position, long duration, int trackColor) {
         ProgressBar bar = new ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal);
-        bar.setMax(100);
-        bar.setProgress((int) Math.min(100, Math.max(0, 100.0 * position / duration)));
-        bar.setProgressTintList(ColorStateList.valueOf(ACCENT));
-        bar.setProgressBackgroundTintList(ColorStateList.valueOf(0xff5a5a5a));
+        LayerDrawable layers = new LayerDrawable(new Drawable[] { new ProgressTrackDrawable(trackColor) });
+        layers.setId(0, android.R.id.progress);
+        bar.setProgressDrawable(layers);
+        bar.setMax(1000);
+        bar.setProgress((int) Math.min(1000, Math.max(0, Math.round(1000.0 * position / duration))));
         bar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         return bar;
+    }
+
+    private static final class ProgressTrackDrawable extends Drawable {
+        private final Paint track = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF bounds = new RectF();
+        private final Path clip = new Path();
+        private float gradLeft = -1f, gradRight = -1f;
+
+        ProgressTrackDrawable(int trackColor) {
+            track.setColor(trackColor);
+        }
+
+        @Override protected boolean onLevelChange(int level) {
+            invalidateSelf();
+            return true;
+        }
+
+        @Override public void draw(Canvas canvas) {
+            Rect rect = getBounds();
+            if (rect.width() <= 0 || rect.height() <= 0) return;
+            bounds.set(rect);
+            float radius = bounds.height() / 2f;
+            canvas.drawRoundRect(bounds, radius, radius, track);
+            float ratio = Math.max(0f, Math.min(1f, getLevel() / 10000f));
+            if (ratio <= 0f) return;
+            float right = bounds.left + bounds.width() * ratio;
+            float end = Math.max(bounds.left + 1f, right);
+            if (gradLeft != bounds.left || gradRight != end) {
+                fill.setShader(new LinearGradient(bounds.left, 0f, end, 0f,
+                        PROGRESS_GRADIENT, PROGRESS_STOPS, Shader.TileMode.CLAMP));
+                gradLeft = bounds.left;
+                gradRight = end;
+            }
+            int save = canvas.save();
+            clip.rewind();
+            clip.addRoundRect(bounds, radius, radius, Path.Direction.CW);
+            canvas.clipPath(clip);
+            canvas.drawRoundRect(bounds.left, bounds.top, right, bounds.bottom, radius, radius, fill);
+            canvas.restoreToCount(save);
+        }
+
+        @Override public void setAlpha(int alpha) {
+            track.setAlpha(alpha);
+            fill.setAlpha(alpha);
+            invalidateSelf();
+        }
+
+        @Override public void setColorFilter(ColorFilter filter) {
+            track.setColorFilter(filter);
+            fill.setColorFilter(filter);
+            invalidateSelf();
+        }
+
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
     }
 
     static String time(long milliseconds) {

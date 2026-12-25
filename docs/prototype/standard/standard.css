@@ -8,6 +8,7 @@
   --line: #ffffff12;
   --blue: #00a4dc;
   --light: #70d5f5;
+  --progress-grad: linear-gradient(to right, #1b7ce0 0%, #06a4e6 55%, #45e0f5 100%);
   --gutter: 20px;
   font-family: Inter,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
   font-synthesis: none;
@@ -370,7 +371,7 @@ main::-webkit-scrollbar-thumb {
 .progress i {
   height: 100%;
   display: block;
-  background: var(--blue);
+  background: var(--progress-grad);
   border-radius: 2px;
 }
 .cover .progress {
@@ -1249,7 +1250,17 @@ body[data-player="true"] .topbar,body[data-player="true"] .tabbar {
 .player-bottom input::-webkit-slider-runnable-track {
   height: 3px;
   border-radius: 3px;
-  background: linear-gradient(to right,var(--blue) var(--played),#ffffff52 var(--played));
+  background: var(--progress-grad) left / var(--played) 100% no-repeat, #ffffff52;
+}
+.player-bottom input::-moz-range-track {
+  height: 3px;
+  border-radius: 3px;
+  background: #ffffff52;
+}
+.player-bottom input::-moz-range-progress {
+  height: 3px;
+  border-radius: 3px;
+  background: var(--progress-grad);
 }
 .player-bottom input::-webkit-slider-thumb {
   appearance: none;
